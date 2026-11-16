@@ -138,7 +138,7 @@
           <div v-if="loading" class="loading-state">加载中...</div>
 
           <div v-else-if="notes.length === 0" class="empty-state">
-            <div class="empty-icon"><BaseIcon name="file-text" :size="40" /></div>
+            <div class="empty-icon"><EmptyIllustration type="search" /></div>
             <p>还没有学习笔记，去创建第一篇吧</p>
             <router-link to="/learning-notes/edit" class="btn-browse">新建笔记</router-link>
           </div>
@@ -241,7 +241,7 @@
           <div v-if="loading" class="loading-state">加载中...</div>
 
           <div v-else-if="notes.length === 0" class="empty-state">
-            <div class="empty-icon" aria-hidden="true"><BaseIcon name="notebook" :size="40" /></div>
+            <div class="empty-icon" aria-hidden="true"><EmptyIllustration type="notebook" /></div>
             <p>公开广场还没有笔记</p>
             <router-link v-if="!authStore.isLoggedIn" to="/login" class="btn-browse">登录后创建笔记</router-link>
           </div>
@@ -302,6 +302,7 @@ import { useRouter } from 'vue-router'
 import StarryBackground from '../components/StarryBackground.vue'
 import NotebookTreeNode from '../components/NotebookTreeNode.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { useAuthStore } from '../stores/auth'
 import {
   getMyNotes, getPublicNotes, getNoteStats, searchNotes,
@@ -1042,6 +1043,7 @@ onMounted(async () => {
   gap: 12px;
 }
 .note-card {
+  min-width: 0;
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 8px;
@@ -1065,6 +1067,7 @@ onMounted(async () => {
   font-weight: 600;
   color: var(--text-primary);
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -222,7 +222,7 @@ onMounted(loadData)
 }
 .stats-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -246,9 +246,12 @@ onMounted(loadData)
 .stat-value.text {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: break-word;
   font-size: 18px;
+  line-height: 1.4;
 }
 .stat-label {
   margin-top: 4px;
@@ -350,7 +353,7 @@ onMounted(loadData)
   .stats-row,
   .mistake-item,
   .recommend-item {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

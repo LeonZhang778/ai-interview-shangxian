@@ -2,7 +2,7 @@
   <StarryBackground />
   <div class="container">
     <div class="card" style="max-width:600px;margin:40px auto">
-      <h2 style="margin-bottom:20px;font-family:Inter,sans-serif;background:var(--title-gradient);">上传简历，开始面试</h2>
+      <h2 style="margin-bottom:20px;font-family:Inter,sans-serif;background:var(--title-gradient);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">上传简历，开始面试</h2>
 
       <!-- Step 1: 上传简历 -->
       <div v-if="step === 1">
@@ -29,7 +29,7 @@
             placeholder="粘贴目标公司的真实 JD，AI 会据此分析岗位要求和你的准备差距"
           ></textarea>
           <div class="field-hint">
-            <span>支持职责、必备技能和加分项</span>
+            <span>涵盖职责、必备技能和加分项</span>
             <span>{{ jobDescription.length }}/20000</span>
           </div>
         </div>

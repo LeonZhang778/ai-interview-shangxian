@@ -410,7 +410,7 @@ async function submitFeedback() {
 
 @media (max-width: 640px) {
   .bug-report-wrapper {
-    bottom: 10px;
+    bottom: 64px;
     right: 10px;
   }
   .bug-toggle {
