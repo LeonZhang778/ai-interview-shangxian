@@ -164,9 +164,14 @@ async function logout() {
 }
 
 .navbar {
-  background: var(--bg-surface);
+  background: rgba(17, 17, 17, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border-default);
   padding: 0 20px;
+}
+:root[data-theme="light"] .navbar {
+  background: rgba(250, 250, 250, 0.85);
 }
 
 .nav-content {
