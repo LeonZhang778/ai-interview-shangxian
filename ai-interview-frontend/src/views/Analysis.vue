@@ -12,7 +12,7 @@
     </div>
 
     <div v-else-if="data.total_interviews === 0" class="empty-state">
-      <div class="empty-icon"><BaseIcon name="chart" :size="40" /></div>
+      <div class="empty-icon"><EmptyIllustration type="chart" /></div>
       <p>暂无面试数据</p>
       <router-link to="/resume/upload" class="cta-link">开始第一次面试</router-link>
     </div>
@@ -129,6 +129,7 @@ import { ref, computed, onMounted, nextTick, onUnmounted, watch } from 'vue'
 import { getAnalysis } from '../api/interview'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { useTheme } from '../composables/useTheme'
 import * as echarts from 'echarts/core'
 import { LineChart, BarChart, PieChart, RadarChart } from 'echarts/charts'

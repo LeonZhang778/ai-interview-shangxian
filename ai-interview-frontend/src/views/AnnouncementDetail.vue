@@ -12,7 +12,7 @@
       </div>
 
       <div v-else-if="!announcement" class="empty-state">
-        <div class="empty-icon"><BaseIcon name="info" :size="40" /></div>
+        <div class="empty-icon"><EmptyIllustration type="inbox" /></div>
         <p>公告不存在或已过期</p>
       </div>
 
@@ -41,6 +41,7 @@ import { getAnnouncementDetail } from '../api/announcement'
 import { escapeHtml } from '../utils/html'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 
 const route = useRoute()
 const announcement = ref(null)

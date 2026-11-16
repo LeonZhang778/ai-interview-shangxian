@@ -94,7 +94,8 @@
           加载中...
         </div>
         <div v-else-if="experiences.length === 0" class="empty-state">
-          暂无面经内容
+          <EmptyIllustration type="newspaper" :size="96" style="margin: 0 auto 12px" />
+          <p>暂无面经内容</p>
         </div>
         <div v-else class="experience-list">
           <div
@@ -145,6 +146,7 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getExperiences, getFilterOptions } from '../api/experience'
 import StarryBackground from '../components/StarryBackground.vue'
 

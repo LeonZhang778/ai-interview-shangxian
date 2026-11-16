@@ -10,7 +10,7 @@
       <div v-if="loading" class="loading-state">加载中...</div>
 
       <div v-else-if="items.length === 0" class="empty-state">
-        <div class="empty-icon"><BaseIcon name="file-text" :size="40" /></div>
+        <div class="empty-icon"><EmptyIllustration type="newspaper" /></div>
         <p>你还没有投稿过面经</p>
         <router-link to="/experiences/submit" class="btn-submit-link">去投稿</router-link>
       </div>
@@ -52,6 +52,7 @@
 import { computed, onMounted, ref } from 'vue'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getMyExperiences } from '../api/experience'
 
 const items = ref([])

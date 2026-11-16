@@ -2,7 +2,10 @@
   <StarryBackground />
   <div class="detail-page">
     <div v-if="loading" class="loading-state">加载中...</div>
-    <div v-else-if="!experience" class="empty-state">面经不存在或已被删除</div>
+    <div v-else-if="!experience" class="empty-state">
+      <EmptyIllustration type="newspaper" :size="96" style="margin: 0 auto 12px" />
+      <p>面经不存在或已被删除</p>
+    </div>
     <template v-else>
       <!-- 面包屑 -->
       <div class="breadcrumb-bar">
@@ -187,6 +190,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getExperienceDetail, likeExperience, collectExperience, getInteractionStatus, getComments, createComment, deleteComment } from '../api/experience'
 import { startPractice } from '../api/interview'
 import { useAuthStore } from '../stores/auth'

@@ -10,7 +10,7 @@
       <div v-if="loading" class="loading-state">加载中...</div>
 
       <div v-else-if="feedbacks.length === 0" class="empty-state">
-        <p class="empty-icon"><BaseIcon name="inbox" :size="40" /></p>
+        <p class="empty-icon"><EmptyIllustration type="message" /></p>
         <p>暂无反馈记录</p>
         <p class="empty-hint">点击右下角反馈按钮提交反馈</p>
       </div>
@@ -41,6 +41,7 @@ import { ref, onMounted } from 'vue'
 import api from '../api/request'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 
 const feedbacks = ref([])
 const loading = ref(true)
@@ -85,7 +86,9 @@ function formatTime(iso) {
   font-size: 20px;
   font-family: Inter, sans-serif;
   background:var(--title-gradient);
-
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .subtitle { color: var(--text-muted); font-size: 13px; margin: 0; }
 

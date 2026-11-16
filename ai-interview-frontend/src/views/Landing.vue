@@ -7,14 +7,55 @@
         <h1>AI 面试训练工作台<br /><span class="highlight">从简历到复盘一站完成</span></h1>
         <p class="hero-desc">{{ siteSlogan }} — 围绕真实求职场景，提供简历解析、模拟面试、评分报告、面经学习和媒体工具</p>
         <div class="hero-actions">
-          <button class="btn-glow" @click="handleGuest" :disabled="guestLoading">
-            {{ guestLoading ? '进入中...' : '免费体验，无需注册' }}
-          </button>
-          <router-link to="/register" class="btn-outline">注册账号</router-link>
+          <template v-if="authStore.isLoggedIn">
+            <router-link to="/dashboard" class="btn-glow">进入工作台</router-link>
+            <router-link to="/resume/upload" class="btn-outline">开始新面试</router-link>
+          </template>
+          <template v-else>
+            <button class="btn-glow" @click="handleGuest" :disabled="guestLoading">
+              {{ guestLoading ? '进入中...' : '免费体验，无需注册' }}
+            </button>
+            <router-link to="/register" class="btn-outline">注册账号</router-link>
+          </template>
         </div>
         <p class="hero-stats">
           已服务 <strong>{{ userCount }}</strong> 位用户，完成 <strong>{{ interviewCount }}</strong> 次模拟面试
         </p>
+      </div>
+    </section>
+
+    <!-- Product showcase -->
+    <section class="showcase">
+      <div class="showcase-stage">
+        <div class="score-badge ill-float-badge">
+          <svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true">
+            <circle cx="42" cy="42" r="36" stroke="var(--border-default)" stroke-width="7" fill="none" />
+            <circle cx="42" cy="42" r="36" stroke="url(#sc-grad)" stroke-width="7" fill="none"
+              stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="56" transform="rotate(-90 42 42)" />
+            <defs>
+              <linearGradient id="sc-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color: var(--accent-primary)" />
+                <stop offset="1" style="stop-color: var(--accent-light)" />
+              </linearGradient>
+            </defs>
+            <text x="42" y="49" text-anchor="middle" style="fill: var(--text-primary); font: 700 22px Inter, sans-serif;">8.2</text>
+          </svg>
+          <span class="score-label">建议录用</span>
+        </div>
+        <div class="browser-frame main-shot">
+          <div class="browser-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="addr">zhangzhengqiang.xyz · 面试评估报告</span>
+          </div>
+          <img src="/screenshots/shot-report.png" alt="智面 AI 面试评估报告：总分 8.2、六维结构化评分" loading="lazy" />
+        </div>
+        <div class="browser-frame sub-shot">
+          <div class="browser-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="addr">上传简历</span>
+          </div>
+          <img src="/screenshots/shot-upload.png" alt="上传简历并填写目标岗位" loading="lazy" />
+        </div>
       </div>
     </section>
 
@@ -63,8 +104,11 @@
     <!-- CTA -->
     <section class="cta">
       <h2>准备好提升你的面试表现了吗？</h2>
-      <p>无需注册，点击即刻开始 AI 模拟面试</p>
-      <button class="btn-glow" @click="handleGuest" :disabled="guestLoading">
+      <p>{{ authStore.isLoggedIn ? '查看你的评分报告与复盘，继续下一轮练习' : '无需注册，点击即刻开始 AI 模拟面试' }}</p>
+      <template v-if="authStore.isLoggedIn">
+        <router-link to="/dashboard" class="btn-glow">进入工作台</router-link>
+      </template>
+      <button v-else class="btn-glow" @click="handleGuest" :disabled="guestLoading">
         {{ guestLoading ? '进入中...' : '立即开始' }}
       </button>
     </section>
@@ -170,6 +214,84 @@ async function handleGuest() {
   overflow: hidden;
 }
 
+/* Product showcase */
+.showcase {
+  position: relative;
+  z-index: 2;
+  padding: 64px 20px 24px;
+}
+.showcase-stage {
+  position: relative;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.browser-frame {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), var(--shadow-glow);
+}
+.browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--bg-hover);
+  border-bottom: 1px solid var(--border-default);
+}
+.browser-bar .dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.red { background: #F87171; }
+.dot.yellow { background: #FBBF24; }
+.dot.green { background: #4ADE80; }
+.browser-bar .addr {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: Inter, sans-serif;
+}
+.main-shot img { display: block; width: 100%; height: auto; }
+.sub-shot {
+  position: absolute;
+  left: -28px;
+  bottom: -36px;
+  width: 250px;
+  transform: rotate(-2.5deg);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.sub-shot img { display: block; width: 100%; height: auto; }
+.score-badge {
+  position: absolute;
+  right: -20px;
+  top: -34px;
+  width: 118px;
+  padding: 12px 8px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  text-align: center;
+  transform: rotate(2.5deg);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), var(--shadow-glow);
+}
+.score-badge svg { display: inline-block; }
+.score-label {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-light);
+}
+.ill-float-badge { animation: badge-float 4s ease-in-out infinite alternate; }
+@keyframes badge-float {
+  from { transform: rotate(2.5deg) translateY(0); }
+  to   { transform: rotate(2.5deg) translateY(-6px); }
+}
+@media (max-width: 760px) {
+  .showcase { padding: 40px 16px 12px; }
+  .sub-shot, .score-badge { display: none; }
+}
+
 /* Hero */
 .hero {
   position: relative;
@@ -179,8 +301,24 @@ async function handleGuest() {
   padding: 100px 20px 80px;
   text-align: center;
   border-bottom: 1px solid var(--border-default);
+  overflow: hidden;
+}
+/* hero 顶部中央光晕 + 底部渐隐，营造纵深 */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 62% at 50% 0%, rgba(126, 162, 255, 0.14), transparent 70%),
+    radial-gradient(34% 40% at 82% 88%, rgba(167, 139, 250, 0.08), transparent 72%);
+}
+:root[data-theme="light"] .hero::before {
+  background:
+    radial-gradient(58% 62% at 50% 0%, rgba(37, 99, 235, 0.07), transparent 70%);
 }
 .hero-content {
+  position: relative;
   max-width: 640px;
   margin: 0 auto;
 }
@@ -192,7 +330,10 @@ async function handleGuest() {
   font-family: Inter, sans-serif;
 }
 .highlight {
-  color: var(--text-primary);
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .hero-desc {
   font-size: 17px;
@@ -209,6 +350,8 @@ async function handleGuest() {
   margin-bottom: 24px;
 }
 .btn-glow {
+  display: inline-block;
+  text-decoration: none;
   padding: 14px 32px;
   border: 1px solid var(--accent-primary);
   border-radius: var(--radius-md);
@@ -217,13 +360,13 @@ async function handleGuest() {
   color: var(--bg-base);
   background: var(--accent-primary);
   cursor: pointer;
-  transition: opacity 0.15s;
-  box-shadow: var(--shadow-sm);
+  transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  box-shadow: var(--shadow-glow);
 }
 .btn-glow:hover:not(:disabled) {
-  opacity: 0.85;
-  transform: none;
-  box-shadow: var(--shadow-sm);
+  opacity: 1;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-glow), 0 0 0 1px rgba(126, 162, 255, 0.25);
 }
 .btn-glow:disabled {
   opacity: 0.7;
@@ -371,10 +514,27 @@ async function handleGuest() {
   flex-direction: column;
   gap: 24px;
 }
+/* 步骤连接线：节点之间渐变虚线，最后一步不显示 */
 .step {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 16px;
+}
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 44px;
+  bottom: -28px;
+  width: 2px;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--accent-primary) 0 5px,
+    transparent 5px 11px
+  );
+  opacity: 0.45;
+  border-radius: 1px;
 }
 .step-num {
   width: 40px;
@@ -388,7 +548,9 @@ async function handleGuest() {
   font-weight: 700;
   font-size: 16px;
   flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-glow), var(--shadow-sm);
+  position: relative;
+  z-index: 1;
 }
 .step-info h4 {
   font-size: 16px;

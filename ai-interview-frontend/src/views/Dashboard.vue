@@ -40,7 +40,7 @@
     <div v-if="loading" class="loading">加载中...</div>
 
     <div v-else-if="interviews.length === 0" class="empty card">
-      <p style="font-size:48px;margin-bottom:12px"><BaseIcon name="target" :size="40" /></p>
+      <EmptyIllustration type="clipboard" :size="96" style="margin: 0 auto 12px" />
       <p>还没有面试记录</p>
       <p style="color:var(--text-muted);font-size:14px;margin-top:8px">上传简历开始你的第一次 AI 模拟面试</p>
     </div>
@@ -79,6 +79,7 @@ import { getInterviews, deleteInterview } from '../api/interview'
 import { useAuthStore } from '../stores/auth'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 
 const authStore = useAuthStore()
 
@@ -114,6 +115,10 @@ async function handleDelete(interviewId) {
 </script>
 
 <style scoped>
+/* 宽屏下放宽容器：1440 视口两侧留白从 240px 收窄到 160px，列表信息密度更高 */
+.container {
+  max-width: 1120px;
+}
 .page-header {
   display: flex;
   justify-content: space-between;
@@ -124,7 +129,9 @@ async function handleDelete(interviewId) {
   font-family: Inter, sans-serif;
   font-size: 22px;
   background:var(--title-gradient);
-
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .loading, .empty {
   text-align: center;

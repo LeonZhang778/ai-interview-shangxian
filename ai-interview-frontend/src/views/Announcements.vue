@@ -13,7 +13,7 @@
       </div>
 
       <div v-else-if="announcements.length === 0" class="empty-state">
-        <div class="empty-icon"><BaseIcon name="inbox" :size="40" /></div>
+        <div class="empty-icon"><EmptyIllustration type="inbox" /></div>
         <p>暂无公告</p>
       </div>
 
@@ -48,6 +48,7 @@ import { ref, onMounted } from 'vue'
 import { getAnnouncements } from '../api/announcement'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { stripMarkdown } from '../utils/text'
 
 const announcements = ref([])
@@ -94,7 +95,9 @@ onMounted(async () => {
   font-size: 24px;
   font-weight: 700;
   background:var(--title-gradient);
-
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .back-link {
   color: var(--text-muted);
@@ -128,6 +131,11 @@ onMounted(async () => {
   text-align: center;
   padding: 80px 20px;
   color: var(--text-dim);
+  min-height: calc(100vh - 240px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 .empty-icon {
   font-size: 48px;

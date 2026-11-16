@@ -10,7 +10,7 @@
 
     <div v-if="loading" class="loading-state">加载中...</div>
     <div v-else-if="notifications.length === 0" class="empty-state">
-      <div class="empty-icon"><BaseIcon name="bell" :size="40" /></div>
+      <div class="empty-icon"><EmptyIllustration type="bell" /></div>
       <p>暂无通知</p>
     </div>
 
@@ -51,6 +51,7 @@ import { useRouter } from 'vue-router'
 import { getNotifications, markRead, markAllRead, deleteNotification } from '../api/notification'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 
 const router = useRouter()
 const notifications = ref([])
@@ -173,6 +174,13 @@ onMounted(() => {
   padding: 60px 20px;
   color: var(--text-dim);
   font-size: 15px;
+}
+.empty-state {
+  min-height: calc(100vh - 240px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 .empty-icon { font-size: 48px; margin-bottom: 12px; }
 .empty-state p { margin: 0; }

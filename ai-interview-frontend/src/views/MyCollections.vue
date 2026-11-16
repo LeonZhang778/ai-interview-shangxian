@@ -75,7 +75,7 @@
       <div v-if="loading" class="loading-state">加载中...</div>
 
       <div v-else-if="collections.length === 0" class="empty-state">
-        <div class="empty-icon"><BaseIcon name="star" :size="40" /></div>
+        <div class="empty-icon"><EmptyIllustration type="star" /></div>
         <p>还没有收藏面经</p>
         <router-link to="/experiences" class="btn-browse">去逛逛</router-link>
       </div>
@@ -140,6 +140,7 @@
 <script setup>
 import { ref, onMounted, nextTick, computed } from 'vue'
 import StarryBackground from '../components/StarryBackground.vue'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import {
   getMyCollections,
   getCollectionGroups,

@@ -87,6 +87,7 @@
           <div v-if="loading" class="loading-state">加载中...</div>
 
           <div v-else-if="tasks.length === 0" class="empty-state">
+            <EmptyIllustration type="brush" :size="96" style="margin: 0 auto 12px" />
             <p>暂无生成记录</p>
           <p class="sub">在上方输入提示词开始创作吧</p>
           </div>
@@ -142,6 +143,7 @@
 <script setup>
 import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { generateImage, getImageTasks, getImageTask, deleteImageTask } from '../api/image'
+import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getSiteInfo } from '../api/config'
 import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
@@ -304,7 +306,9 @@ onUnmounted(() => {
   font-size: 28px;
   font-weight: 700;
   background:var(--title-gradient);
-
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   margin-bottom: 8px;
 }
 .studio-header p { color: var(--text-muted); font-size: 15px; }

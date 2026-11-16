@@ -46,6 +46,26 @@
           </div>
         </div>
       </div>
+
+      <!-- 右侧品牌视觉（窄屏隐藏） -->
+      <aside class="auth-visual" aria-hidden="true">
+        <BrandMotif :size="300" />
+        <h3>练一场，胜十遍背题</h3>
+        <ul class="visual-points">
+          <li>
+            <strong>结构化评分</strong>
+            <span>六个维度逐项打分，清楚知道差在哪</span>
+          </li>
+          <li>
+            <strong>真实追问</strong>
+            <span>像真人面试官一样多轮深挖项目细节</span>
+          </li>
+          <li>
+            <strong>复盘沉淀</strong>
+            <span>报告一键转学习笔记与错题本</span>
+          </li>
+        </ul>
+      </aside>
     </div>
   </div>
 </template>
@@ -56,6 +76,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { login, guestLogin, refreshToken } from '../api/auth'
 import { getProfile } from '../api/user'
+import BrandMotif from '../components/BrandMotif.vue'
 import { getSiteInfo } from '../api/config'
 
 const router = useRouter()
@@ -417,6 +438,48 @@ onMounted(async () => {
   min-height: 100vh;
   align-items: center;
   justify-content: center;
+  gap: 64px;
+}
+
+/* ===== 右侧品牌视觉 ===== */
+.auth-visual {
+  width: 320px;
+  color: var(--text-secondary);
+}
+.auth-visual h3 {
+  margin: 18px 0 20px;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: Inter, 'Microsoft YaHei', sans-serif;
+  color: var(--text-primary);
+  background: var(--title-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.visual-points {
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+.visual-points li {
+  display: grid;
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 2px solid var(--accent-primary);
+}
+.visual-points strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+.visual-points span {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+@media (max-width: 900px) {
+  .auth-visual { display: none; }
+  .login-page { gap: 0; }
 }
 
 /* ===== 卡片 ===== */

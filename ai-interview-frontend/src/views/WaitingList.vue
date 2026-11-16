@@ -126,7 +126,7 @@ onUnmounted(() => { if (cooldownTimer) clearInterval(cooldownTimer) })
 <style scoped>
 .auth-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
 .auth-card { width: 440px; background: var(--bg-card); border: 1px solid var(--border-default); border-radius: 8px; padding: 36px; text-align: center; backdrop-filter: none; }
-.auth-card h2 { font-family: Inter, sans-serif; font-size: 24px; background:var(--title-gradient);   margin-bottom: 4px; }
+.auth-card h2 { font-family: Inter, sans-serif; font-size: 24px; background:var(--title-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 4px; }
 .subtitle { color: var(--text-muted); margin-bottom: 24px; font-size: 14px; }
 .subtitle strong { color: var(--accent-light); }
 .hint { color: var(--text-muted); font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
