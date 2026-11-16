@@ -106,6 +106,32 @@ ai-interview-backend/evaluation/interview_eval_history.jsonl
 
 # 本地工作记录（项目记忆/日志），不入库
 .workbuddy/
+
+# 本地服务器运维资料，含服务器连接信息，不入库
+AI-Interview-P0安全止血与运维手册.md
+AI-Interview-服务器部署流程.md
+AI-Interview-部署交接日志.md
+AI-Interview-项目开发交接日志.md
+
+# 仓库仅保留 README 作为 Markdown 文档；忽略其他说明、交接和学习文档
+*.md
+!README.md
+!README-en.md
+
+# 本地专用远程运维/辅助脚本与生成数据
+/scripts/codepus-agent/
+/ai-interview-backend/scripts/codepus-agent/
+/ai-interview-backend/debug_db.py
+/ai-interview-backend/evaluation/interview_eval_history.jsonl
+
+# 构建产物、测试数据和本地崩溃转储
+**/dist/
+/ai-interview-frontend/test-results/
+*.pdf
+*.stackdump
+/优化2.txt
+/seed_experiences.sql
+
 # 备份与二进制 dump 不入库
 ai-interview-backend/backups/
 *.dump
