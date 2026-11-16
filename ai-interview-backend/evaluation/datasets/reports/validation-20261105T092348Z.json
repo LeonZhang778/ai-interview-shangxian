@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-11-05T09:23:48Z",
+  "dataset_version": "0.1.2-synthetic",
+  "label_version": "0.1.0",
+  "total_rows": 377,
+  "stats": {
+    "resume_gold": {
+      "rows": 70,
+      "unique_ids": 70,
+      "groups": 35,
+      "split_counts": {
+        "trial": 40,
+        "dev": 18,
+        "val": 6,
+        "test": 6
+      }
+    },
+    "assessment_pairs": {
+      "rows": 24,
+      "unique_ids": 24,
+      "groups": 8,
+      "split_counts": {
+        "trial": 0,
+        "dev": 18,
+        "val": 3,
+        "test": 3
+      }
+    },
+    "sessions": {
+      "rows": 48,
+      "unique_ids": 48,
+      "groups": 16,
+      "split_counts": {
+        "trial": 0,
+        "dev": 30,
+        "val": 9,
+        "test": 9
+      }
+    },
+    "interruption_cases": {
+      "rows": 72,
+      "unique_ids": 72,
+      "groups": 56,
+      "split_counts": {
+        "trial": 0,
+        "dev": 38,
+        "val": 20,
+        "test": 14
+      }
+    },
+    "fallback_cases": {
+      "rows": 45,
+      "unique_ids": 45,
+      "groups": 14,
+      "split_counts": {
+        "trial": 0,
+        "dev": 33,
+        "val": 8,
+        "test": 4
+      }
+    },
+    "duplicate_cases": {
+      "rows": 42,
+      "unique_ids": 42,
+      "groups": 18,
+      "split_counts": {
+        "trial": 0,
+        "dev": 28,
+        "val": 7,
+        "test": 7
+      }
+    },
+    "workload_manifest": {
+      "rows": 36,
+      "unique_ids": 36,
+      "groups": 18,
+      "split_counts": {
+        "trial": 0,
+        "dev": 20,
+        "val": 8,
+        "test": 8
+      }
+    },
+    "expected_events": {
+      "rows": 32,
+      "unique_ids": 32,
+      "groups": 8,
+      "split_counts": {
+        "trial": 0,
+        "dev": 16,
+        "val": 12,
+        "test": 4
+      }
+    },
+    "regression_manifest": {
+      "rows": 8,
+      "unique_ids": 8,
+      "groups": 5,
+      "split_counts": {
+        "trial": 0,
+        "dev": 5,
+        "val": 3,
+        "test": 0
+      }
+    }
+  },
+  "resume_files": {
+    "csv_rows": 70,
+    "missing_files": 0,
+    "hash_mismatch": 0
+  },
+  "checklist": {
+    "id_unique_and_hash_reproducible": true,
+    "source_license_synthetic_present": true,
+    "schema_valid": true,
+    "group_split_no_leakage": true,
+    "desensitization_scan_pass": true,
+    "resume_manifest_consistent": true
+  },
+  "errors": [],
+  "note": "全部样本为程序合成（synthetic=true），仅用于链路/边界/压力覆盖与试标，不作为质量指标来源。"
+}

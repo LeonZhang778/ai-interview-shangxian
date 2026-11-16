@@ -1,5 +1,8 @@
+import asyncio
 import json
 import logging
+import time
+import uuid
 from decimal import Decimal
 from typing import Any, Dict, List
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +20,7 @@ from app.services.client.interview_gap_service import (
     normalize_job_description,
 )
 from app.db.session import transaction
-from app.exceptions.http_exceptions import NotFoundError, ValidationError
+from app.exceptions.http_exceptions import APIException, NotFoundError, ValidationError
 from app.utils.utils import safe_parse_json
 
 logger = logging.getLogger(__name__)
@@ -221,45 +224,71 @@ class InterviewService:
         if interview.status == "completed":
             raise ValidationError(message="面试已结束")
 
+        # 同题并发去重：先抢锁，抢不到等先行请求落库后按幂等返回（主规范 §6.2，不重复调用模型）
+        question_index = interview.current_question_index or 0
+        lock_token, duplicate = await InterviewService._acquire_or_wait_duplicate(
+            db, interview, answer, question_index
+        )
+        if duplicate:
+            return duplicate
+        if lock_token is None:
+            raise ValidationError(message="本题评估仍在进行中，请稍候再试")
+
         # thread_id 沿用「面试ID:题号」，用于 Redis Checkpoint 的跨 Worker 状态隔离；
         # 幂等仍由入口校验与 save_results_node 的数据库唯一约束共同保证。
-        thread_id = f"iv:{interview_id}:{interview.current_question_index}"
+        thread_id = f"iv:{interview_id}:{question_index}"
+        lock_lost = asyncio.Event()
+        owner_task = asyncio.current_task()
+        lock_heartbeat = asyncio.create_task(
+            InterviewService._keep_answer_lock_alive(
+                interview_id, question_index, lock_token, owner_task, lock_lost
+            )
+        )
 
-        # 执行图
-        graph_result = await interview_graph.ainvoke({
-            "interview_id": interview_id,
-            "user_id": user_id,
-            "answer": answer,
-            # 以下字段由 load_context 节点填充
-            "current_question": "",
-            "parsed_resume": {},
-            "chat_history": [],
-            "history_summary": None,
-            "questions": [],
-            "current_index": 0,
-            "target_position": "",
-            "resume_id": None,
-            "experience_id": None,
-            "scoring_rubric": {},
-            "question_metadata": {},
-            # 以下字段由 evaluate / generate_next 节点填充
-            "evaluation": {},
-            "score": 0.0,
-            "feedback": "",
-            "skip_type": None,
-            "next_question": None,
-            "is_finished": False,
-            "overall_score": 0.0,
-            "error": None,
-            "result": {},
-        }, context={"db": db, "chunk_queue": None}, config={"configurable": {"thread_id": thread_id}})
+        try:
+            # 执行图
+            graph_result = await interview_graph.ainvoke({
+                "interview_id": interview_id,
+                "user_id": user_id,
+                "answer": answer,
+                # 以下字段由 load_context 节点填充
+                "current_question": "",
+                "parsed_resume": {},
+                "chat_history": [],
+                "history_summary": None,
+                "questions": [],
+                "current_index": 0,
+                "target_position": "",
+                "resume_id": None,
+                "experience_id": None,
+                "scoring_rubric": {},
+                "question_metadata": {},
+                # 以下字段由 evaluate / generate_next 节点填充
+                "evaluation": {},
+                "score": 0.0,
+                "feedback": "",
+                "skip_type": None,
+                "next_question": None,
+                "is_finished": False,
+                "overall_score": 0.0,
+                "error": None,
+                "result": {},
+            }, context={"db": db, "chunk_queue": None}, config={"configurable": {"thread_id": thread_id}})
 
-        result = graph_result["result"]
-        if result.get("error"):
-            if result["error"] == "面试记录不存在":
-                raise NotFoundError(message=result["error"])
-            raise ValidationError(message=result["error"])
-        return result
+            result = graph_result["result"]
+            if result.get("error"):
+                if result["error"] == "面试记录不存在":
+                    raise NotFoundError(message=result["error"])
+                raise ValidationError(message=result["error"])
+            return result
+        except asyncio.CancelledError as exc:
+            if lock_lost.is_set():
+                raise APIException(status_code=503, message="评估锁已失效，请重试") from exc
+            raise
+        finally:
+            lock_heartbeat.cancel()
+            await asyncio.gather(lock_heartbeat, return_exceptions=True)
+            await InterviewService._release_answer_lock(interview_id, question_index, lock_token)
 
     @staticmethod
     async def submit_answer_stream(
@@ -288,42 +317,75 @@ class InterviewService:
             yield f"data: {json.dumps({'type': 'error', 'content': '面试已结束'})}\n\n"
             return
 
+        # 同题并发去重（主规范 §6.2）：抢锁进图，抢不到等先行请求落库后按幂等返回
+        question_index = interview.current_question_index or 0
+        try:
+            lock_token, duplicate = await InterviewService._acquire_or_wait_duplicate(
+                db, interview, answer, question_index
+            )
+        except APIException as exc:
+            yield f"data: {json.dumps({'type': 'error', 'content': exc.detail}, ensure_ascii=False)}\n\n"
+            return
+        if duplicate:
+            yield f"data: {json.dumps({'type': 'done', **duplicate}, ensure_ascii=False)}\n\n"
+            return
+        if lock_token is None:
+            yield f"data: {json.dumps({'type': 'error', 'content': '本题评估仍在进行中，请稍候再试'}, ensure_ascii=False)}\n\n"
+            return
+
         # thread_id 同上，使用 Redis Checkpoint 在多 Worker 间共享。
-        thread_id = f"iv:{interview_id}:{interview.current_question_index}"
+        thread_id = f"iv:{interview_id}:{question_index}"
+        lock_lost = asyncio.Event()
+        owner_task = asyncio.current_task()
+        lock_heartbeat = asyncio.create_task(
+            InterviewService._keep_answer_lock_alive(
+                interview_id, question_index, lock_token, owner_task, lock_lost
+            )
+        )
 
         # 流式执行图（evaluate 节点内部 LLM token 通过 queue 实时输出）
         # 兜底：任何未预期异常都必须转换成 error 事件发给前端，
         # 绝不能让生成器直接抛异常中断，否则前端收不到终态、永久卡在思考态。
         try:
-            async for event in interview_graph_stream({
-                "interview_id": interview_id,
-                "user_id": user_id,
-                "answer": answer,
-                "current_question": "",
-                "parsed_resume": {},
-                "chat_history": [],
-                "history_summary": None,
-                "questions": [],
-                "current_index": 0,
-                "target_position": "",
-                "resume_id": None,
-                "experience_id": None,
-                "scoring_rubric": {},
-                "question_metadata": {},
-                "evaluation": {},
-                "score": 0.0,
-                "feedback": "",
-                "skip_type": None,
-                "next_question": None,
-                "is_finished": False,
-                "overall_score": 0.0,
-                "error": None,
-                "result": {},
-            }, thread_id=thread_id, context={"db": db, "chunk_queue": None}):
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-        except Exception as e:
-            logger.error(f"[submit_answer_stream] 流式执行异常: {e}", exc_info=True)
-            yield f"data: {json.dumps({'type': 'error', 'content': '评估服务暂时不可用，请稍后重试。'}, ensure_ascii=False)}\n\n"
+            try:
+                async for event in interview_graph_stream({
+                    "interview_id": interview_id,
+                    "user_id": user_id,
+                    "answer": answer,
+                    "current_question": "",
+                    "parsed_resume": {},
+                    "chat_history": [],
+                    "history_summary": None,
+                    "questions": [],
+                    "current_index": 0,
+                    "target_position": "",
+                    "resume_id": None,
+                    "experience_id": None,
+                    "scoring_rubric": {},
+                    "question_metadata": {},
+                    "evaluation": {},
+                    "score": 0.0,
+                    "feedback": "",
+                    "skip_type": None,
+                    "next_question": None,
+                    "is_finished": False,
+                    "overall_score": 0.0,
+                    "error": None,
+                    "result": {},
+                }, thread_id=thread_id, context={"db": db, "chunk_queue": None}):
+                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+            except asyncio.CancelledError:
+                if lock_lost.is_set():
+                    yield f"data: {json.dumps({'type': 'error', 'content': '评估锁已失效，请重试'}, ensure_ascii=False)}\n\n"
+                    return
+                raise
+            except Exception as e:
+                logger.error(f"[submit_answer_stream] 流式执行异常: {e}", exc_info=True)
+                yield f"data: {json.dumps({'type': 'error', 'content': '评估服务暂时不可用，请稍后重试。'}, ensure_ascii=False)}\n\n"
+        finally:
+            lock_heartbeat.cancel()
+            await asyncio.gather(lock_heartbeat, return_exceptions=True)
+            await InterviewService._release_answer_lock(interview_id, question_index, lock_token)
 
     @staticmethod
     async def _get_duplicate_submission_result(
@@ -370,6 +432,126 @@ class InterviewService:
         if is_finished:
             duplicate["overall_score"] = float(interview.overall_score or 0)
         return duplicate
+
+    # --- 同题并发去重（主规范 §6.2「重复请求不重复调用模型」）---
+    # 并发重复提交只允许一个请求进图调模型，其余等待先行请求落库后按幂等返回。
+    # 跨 Worker 靠 Redis SET NX 实现；持锁期间续租，Redis 不可用时拒绝进入模型调用。
+    ANSWER_LOCK_TTL_SECONDS = 60
+    ANSWER_LOCK_RENEW_INTERVAL_SECONDS = 15.0
+    ANSWER_LOCK_WAIT_SECONDS = 15.0
+    ANSWER_LOCK_POLL_SECONDS = 0.2
+    _ANSWER_LOCK_RELEASE_SCRIPT = (
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+        "return redis.call('del', KEYS[1]) else return 0 end"
+    )
+    _ANSWER_LOCK_RENEW_SCRIPT = (
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+        "return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end"
+    )
+
+    @staticmethod
+    def _answer_lock_key(interview_id: int, question_index: int) -> str:
+        return f"interview:answer_lock:{interview_id}:{question_index}"
+
+    @staticmethod
+    async def _try_answer_lock(interview_id: int, question_index: int) -> str | None:
+        """尝试获取同题评估锁；Redis 故障时失败关闭，避免无锁调用模型。"""
+        from app.services.common.redis import redis_client
+
+        token = uuid.uuid4().hex
+        try:
+            ok = await redis_client.redis.set(
+                InterviewService._answer_lock_key(interview_id, question_index),
+                token,
+                nx=True,
+                ex=InterviewService.ANSWER_LOCK_TTL_SECONDS,
+            )
+            return token if ok else None
+        except Exception as e:
+            logger.error(f"[answer_lock] Redis 不可用，拒绝提交以避免重复模型调用: {e}")
+            raise APIException(
+                status_code=503,
+                message="面试评估暂不可用，请稍后重试",
+            ) from e
+
+    @staticmethod
+    async def _keep_answer_lock_alive(
+        interview_id: int,
+        question_index: int,
+        token: str,
+        owner_task: asyncio.Task | None,
+        lock_lost: asyncio.Event,
+    ) -> None:
+        """持锁评估期间定期续租；进程异常退出时仍由 TTL 回收锁。"""
+        from app.services.common.redis import redis_client
+
+        key = InterviewService._answer_lock_key(interview_id, question_index)
+        while True:
+            await asyncio.sleep(InterviewService.ANSWER_LOCK_RENEW_INTERVAL_SECONDS)
+            try:
+                renewed = await redis_client.redis.eval(
+                    InterviewService._ANSWER_LOCK_RENEW_SCRIPT,
+                    1,
+                    key,
+                    token,
+                    InterviewService.ANSWER_LOCK_TTL_SECONDS,
+                )
+                if not renewed:
+                    logger.error(f"[answer_lock] 锁已丢失: interview={interview_id}, question={question_index}")
+                    lock_lost.set()
+                    if owner_task and not owner_task.done():
+                        owner_task.cancel()
+                    return
+            except Exception as e:
+                logger.error(f"[answer_lock] 续租失败: interview={interview_id}, question={question_index}: {e}")
+                lock_lost.set()
+                if owner_task and not owner_task.done():
+                    owner_task.cancel()
+                return
+
+    @staticmethod
+    async def _release_answer_lock(interview_id: int, question_index: int, token: str) -> None:
+        """按 token 比对释放锁（Lua 原子），失败靠 TTL 自愈。"""
+        from app.services.common.redis import redis_client
+
+        try:
+            await redis_client.redis.eval(
+                InterviewService._ANSWER_LOCK_RELEASE_SCRIPT, 1,
+                InterviewService._answer_lock_key(interview_id, question_index), token,
+            )
+        except Exception as e:
+            logger.warning(f"[answer_lock] 释放锁失败（依赖 TTL 自愈）: {e}")
+
+    @staticmethod
+    async def _acquire_or_wait_duplicate(
+        db: AsyncSession, interview: Interview, answer: str, question_index: int
+    ) -> tuple:
+        """获取同题评估锁；被占用则等待先行请求完成后返回幂等结果。
+
+        Returns:
+            (token, None)：拿到锁，继续执行图；
+            (None, duplicate)：返回既有结果（不调用模型）；
+            (None, None)：等待超时，调用方应提示「评估进行中」。
+        """
+        deadline = time.monotonic() + InterviewService.ANSWER_LOCK_WAIT_SECONDS
+        while True:
+            token = await InterviewService._try_answer_lock(interview.id, question_index)
+            if token is not None:
+                # 拿到锁后必须复核一次：先行请求可能在锁释放前刚落库，
+                # 否则等待方抢到锁会把同题再评估一遍（模型重复调用）。
+                await db.refresh(interview)
+                duplicate = await InterviewService._get_duplicate_submission_result(db, interview, answer)
+                if duplicate:
+                    await InterviewService._release_answer_lock(interview.id, question_index, token)
+                    return None, duplicate
+                return token, None
+            await db.refresh(interview)
+            duplicate = await InterviewService._get_duplicate_submission_result(db, interview, answer)
+            if duplicate:
+                return None, duplicate
+            if time.monotonic() >= deadline:
+                return None, None
+            await asyncio.sleep(InterviewService.ANSWER_LOCK_POLL_SECONDS)
 
     @staticmethod
     async def get_report(

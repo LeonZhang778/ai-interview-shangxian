@@ -1,0 +1,7 @@
+{
+  "min_format_support_rate": 1.0,
+  "min_text_anchor_coverage": 0.95,
+  "max_graph_orchestration_p95_ms": 250.0,
+  "max_mock_report_p95_ms": 250.0,
+  "min_checkpoint_recovery_rate": 0.94
+}

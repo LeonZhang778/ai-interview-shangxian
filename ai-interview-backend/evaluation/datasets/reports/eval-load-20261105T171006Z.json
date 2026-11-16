@@ -1,0 +1,388 @@
+{
+  "generated_at": "2026-11-05T17:10:06Z",
+  "code_sha": "4a092207fe96bc4250fcf5bc13a2bffbfbf8f089",
+  "worktree_clean": false,
+  "worktree_sha256": "571f3a0f927c1f0d78a49abad2a8336139d43b17ddf889b269e94d006306fa17",
+  "scenario": "setup 阶段登录 → 开始面试 → SSE 提交回答 → 删除面试；mock 模型（mock_llm_server.py），评分走三级容错；测试容器 PG:5434 + Redis:6391；单 uvicorn worker",
+  "scope_note": "冒烟口径：每轮 60s、每档 3 轮（恒定到达率）；非主规范 §7.2 全量口径（15 分钟 × 3 轮）。结果用于链路承载参考与回归对比，不构成「支持 N QPS」声明。",
+  "env": {
+    "python": "3.12.2",
+    "platform": "win32"
+  },
+  "known_findings": [
+    "用户和 refresh token 的 bcrypt 校验/哈希已使用 asyncio.to_thread；本报告是否测到登录由 login_ms.count 标识。",
+    "setup 阶段登录的结果不包含测量窗口内的登录与 bcrypt 耗时；逐迭代登录结果才用于观察该路径。"
+  ],
+  "login_in_load_window": false,
+  "levels": [
+    {
+      "target_qps": 5,
+      "rounds": [
+        {
+          "target_qps": 5,
+          "round": 1,
+          "iterations": 300,
+          "achieved_qps": 5.0,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 63.788178333333356,
+            "min": 50.7244,
+            "med": 59.675,
+            "max": 276.6413,
+            "p90": 69.43967000000002,
+            "p95": 78.04504000000001,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 11.369894666666665,
+            "min": 7.7218,
+            "med": 10.14865,
+            "max": 93.5782,
+            "p90": 12.49791,
+            "p95": 14.235810000000006,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 405.89830466666655,
+            "min": 391.2859,
+            "med": 400.29175,
+            "max": 720.9616,
+            "p90": 411.66143000000005,
+            "p95": 425.65588,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        },
+        {
+          "target_qps": 5,
+          "round": 2,
+          "iterations": 301,
+          "achieved_qps": 5.02,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 66.82385249169442,
+            "min": 47.8133,
+            "med": 59.7404,
+            "max": 280.9202,
+            "p90": 100.713,
+            "p95": 111.8019,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 11.662043521594693,
+            "min": 7.6029,
+            "med": 10.0405,
+            "max": 45.436,
+            "p90": 17.9468,
+            "p95": 20.3955,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 413.1240059800662,
+            "min": 391.4379,
+            "med": 401.0905,
+            "max": 636.8438,
+            "p90": 451.413,
+            "p95": 471.4617,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        },
+        {
+          "target_qps": 5,
+          "round": 3,
+          "iterations": 301,
+          "achieved_qps": 5.02,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 57.48273355481721,
+            "min": 47.528,
+            "med": 54.9575,
+            "max": 146.6916,
+            "p90": 66.5616,
+            "p95": 71.0606,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 9.762597009966779,
+            "min": 7.2637,
+            "med": 9.3054,
+            "max": 20.3435,
+            "p90": 11.6101,
+            "p95": 12.8023,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 399.94118438538237,
+            "min": 389.8037,
+            "med": 397.6233,
+            "max": 482.7447,
+            "p90": 406.596,
+            "p95": 413.9536,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        }
+      ],
+      "aggregate": {
+        "achieved_qps_median": 5.02,
+        "submit_p50_median_of_rounds": 59.675,
+        "submit_p95_median_of_rounds": 78.04504000000001,
+        "submit_p99_median_of_rounds": 0,
+        "max_errors_rate": 0
+      }
+    },
+    {
+      "target_qps": 10,
+      "rounds": [
+        {
+          "target_qps": 10,
+          "round": 1,
+          "iterations": 600,
+          "achieved_qps": 10.0,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 99.9288905,
+            "min": 57.0405,
+            "med": 91.8977,
+            "max": 219.9314,
+            "p90": 134.29231000000001,
+            "p95": 150.0666399999999,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 18.86628883333331,
+            "min": 8.4713,
+            "med": 15.9998,
+            "max": 121.5823,
+            "p90": 30.036330000000007,
+            "p95": 38.425185,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 445.9044525,
+            "min": 410.0205,
+            "med": 441.53265,
+            "max": 551.5005,
+            "p90": 469.44511,
+            "p95": 478.753675,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        },
+        {
+          "target_qps": 10,
+          "round": 2,
+          "iterations": 600,
+          "achieved_qps": 10.0,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 174.21138999999965,
+            "min": 68.1851,
+            "med": 144.10525,
+            "max": 536.7193,
+            "p90": 311.9707900000003,
+            "p95": 388.44231499999995,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 43.091098833333376,
+            "min": 9.301,
+            "med": 33.4144,
+            "max": 210.8372,
+            "p90": 83.06606000000004,
+            "p95": 106.30373999999999,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 471.5652298333335,
+            "min": 394.2664,
+            "med": 462.71015,
+            "max": 664.4339,
+            "p90": 526.35717,
+            "p95": 551.274085,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        },
+        {
+          "target_qps": 10,
+          "round": 3,
+          "iterations": 600,
+          "achieved_qps": 10.0,
+          "dropped_iterations": 0,
+          "submit_ms": {
+            "avg": 91.17195483333349,
+            "min": 50.8192,
+            "med": 76.9491,
+            "max": 366.0307,
+            "p90": 143.66851000000003,
+            "p95": 174.68558999999982,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 16.66735200000001,
+            "min": 7.5939,
+            "med": 12.016300000000001,
+            "max": 181.2839,
+            "p90": 30.378940000000004,
+            "p95": 43.675185,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 439.38978716666685,
+            "min": 397.7248,
+            "med": 433.5489,
+            "max": 601.9538,
+            "p90": 466.53767000000005,
+            "p95": 485.05564499999997,
+            "p99": null
+          },
+          "errors_rate": 0,
+          "http_req_failed_rate": 0,
+          "checks_rate": 1
+        }
+      ],
+      "aggregate": {
+        "achieved_qps_median": 10.0,
+        "submit_p50_median_of_rounds": 91.8977,
+        "submit_p95_median_of_rounds": 174.68558999999982,
+        "submit_p99_median_of_rounds": 0,
+        "max_errors_rate": 0
+      }
+    },
+    {
+      "target_qps": 20,
+      "rounds": [
+        {
+          "target_qps": 20,
+          "round": 1,
+          "iterations": 698,
+          "achieved_qps": 11.63,
+          "dropped_iterations": 502,
+          "submit_ms": {
+            "avg": 5555.815307046478,
+            "min": 255.8356,
+            "med": 4470.7547,
+            "max": 17822.5321,
+            "p90": 8969.36838,
+            "p95": 11087.928899999999,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 2261.159259670166,
+            "min": 33.1548,
+            "med": 2018.4754,
+            "max": 12025.8217,
+            "p90": 5126.35174,
+            "p95": 6015.701029999981,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 3002.053233810885,
+            "min": 409.3049,
+            "med": 3143.6598,
+            "max": 14893.8126,
+            "p90": 5711.943920000001,
+            "p95": 7644.81482,
+            "p99": null
+          },
+          "errors_rate": 0.044412607449856735,
+          "http_req_failed_rate": 0.011355311355311355,
+          "checks_rate": 0.9908743008536944
+        },
+        {
+          "target_qps": 20,
+          "round": 2,
+          "iterations": 686,
+          "achieved_qps": 11.43,
+          "dropped_iterations": 515,
+          "submit_ms": {
+            "avg": 5835.92683464448,
+            "min": 177.0581,
+            "med": 5175.7936,
+            "max": 20855.1947,
+            "p90": 9433.9197,
+            "p95": 11619.115,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 2494.27769773071,
+            "min": 19.3377,
+            "med": 2306.6779,
+            "max": 13526.7767,
+            "p90": 5401.093,
+            "p95": 7495.9515,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 3068.3084166180797,
+            "min": 417.9549,
+            "med": 3223.54035,
+            "max": 15301.0933,
+            "p90": 5856.703149999999,
+            "p95": 7219.61665,
+            "p99": null
+          },
+          "errors_rate": 0.03644314868804665,
+          "http_req_failed_rate": 0.009279881217520415,
+          "checks_rate": 0.992548435171386
+        },
+        {
+          "target_qps": 20,
+          "round": 3,
+          "iterations": 696,
+          "achieved_qps": 11.6,
+          "dropped_iterations": 505,
+          "submit_ms": {
+            "avg": 5495.612583157896,
+            "min": 176.8381,
+            "med": 4310.3696,
+            "max": 26296.0251,
+            "p90": 10238.59108,
+            "p95": 11454.860079999986,
+            "p99": null
+          },
+          "submit_waiting_ms": {
+            "avg": 2345.760740902255,
+            "min": 22.3161,
+            "med": 1791.0197,
+            "max": 22687.8473,
+            "p90": 5099.657580000001,
+            "p95": 7174.162719999998,
+            "p99": null
+          },
+          "login_ms": {
+            "avg": 3012.9456198275884,
+            "min": 409.4238,
+            "med": 3009.684,
+            "max": 15608.2127,
+            "p90": 5679.230149999999,
+            "p95": 7511.236225000001,
+            "p99": null
+          },
+          "errors_rate": 0.04454022988505747,
+          "http_req_failed_rate": 0.011388684790595151,
+          "checks_rate": 0.9908473575435489
+        }
+      ],
+      "aggregate": {
+        "achieved_qps_median": 11.6,
+        "submit_p50_median_of_rounds": 4470.7547,
+        "submit_p95_median_of_rounds": 11454.860079999986,
+        "submit_p99_median_of_rounds": 0,
+        "max_errors_rate": 0.04454022988505747
+      }
+    }
+  ]
+}

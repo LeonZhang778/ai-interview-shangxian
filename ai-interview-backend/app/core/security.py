@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, UTC
 from typing import Optional, Dict
 from jose import jwt, JWTError
@@ -69,3 +70,13 @@ class AuthBase:
     def verify_token_hash(plain_token: str, hashed_token: str) -> bool:
         """验证令牌哈希"""
         return pwd_context.verify(plain_token, hashed_token)
+
+    @staticmethod
+    async def hash_token_async(token: str) -> str:
+        """在线程池中执行 bcrypt，避免阻塞异步请求事件循环。"""
+        return await asyncio.to_thread(AuthBase.hash_token, token)
+
+    @staticmethod
+    async def verify_token_hash_async(plain_token: str, hashed_token: str) -> bool:
+        """在线程池中校验 bcrypt 哈希，保留同步接口供脚本和同步调用方使用。"""
+        return await asyncio.to_thread(AuthBase.verify_token_hash, plain_token, hashed_token)

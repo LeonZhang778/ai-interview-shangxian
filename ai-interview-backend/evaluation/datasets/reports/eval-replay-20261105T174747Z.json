@@ -1,0 +1,1469 @@
+{
+  "generated_at": "2026-11-05T17:47:48Z",
+  "dataset_version": "0.1.2-synthetic",
+  "code_sha": "4a092207fe96bc4250fcf5bc13a2bffbfbf8f089",
+  "worktree_clean": false,
+  "worktree_sha256": "aa37ca72036d1218212019300be8e39c13c0591fecdcce720c6cfe59faf518d2",
+  "command": "python scripts/dataset_replay.py --report",
+  "env": {
+    "python": "3.12.2",
+    "platform": "win32"
+  },
+  "scope": "fallback（_chat 主备切换 + 三级容错）+ SSE 终态（interview_graph_stream）",
+  "counts": {
+    "total": 77,
+    "executed": 49,
+    "skipped": 28,
+    "passed": 49,
+    "failed": 0
+  },
+  "failure_case_ids": [],
+  "skipped_case_ids": [
+    {
+      "case_id": "fb-000022",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000023",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000024",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000025",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000026",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000027",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000028",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000029",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000030",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000031",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000032",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000033",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000034",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000035",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000036",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000037",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000038",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000039",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000040",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000041",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000042",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000043",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000044",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "fb-000045",
+      "reason": "replay_scope=deferred（本轮不回放）"
+    },
+    {
+      "case_id": "sse-00021",
+      "reason": "客户端断连/重连场景，服务端回放不覆盖"
+    },
+    {
+      "case_id": "sse-00022",
+      "reason": "客户端断连/重连场景，服务端回放不覆盖"
+    },
+    {
+      "case_id": "sse-00023",
+      "reason": "客户端断连/重连场景，服务端回放不覆盖"
+    },
+    {
+      "case_id": "sse-00024",
+      "reason": "客户端断连/重连场景，服务端回放不覆盖"
+    }
+  ],
+  "limits": [
+    "恢复率未测：主规范 §5.3 要求与目标部署同类型 Redis Checkpoint，本机 Redis 不可用",
+    "幂等并发未测：需测试 PostgreSQL + 唯一约束并发夹具（duplicate_cases 已备数据）",
+    "generate_question / report 降级语义未测：接口层回放未建（fallback_cases 中 replay_scope=deferred）",
+    "负载 / P95 / QPS 未测：压测工具未安装（选型 k6，见 datasets/README.md，未经批准不加依赖）",
+    "client_disconnect_reconnect 场景为客户端侧行为，服务端回放不覆盖（expected_events 中 behavior=deferred）"
+  ],
+  "results": [
+    {
+      "case_id": "fb-000001",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000002",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000003",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000004",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000005",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000006",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000007",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000008",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000009",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "switched_to": "AI_MODEL_FALLBACK",
+        "user_visible": "正常评估结果（模型级降级对用户透明）"
+      },
+      "actual": {
+        "result": "BACKUP_OK",
+        "call_models": [
+          "primary-model",
+          "backup-model"
+        ]
+      }
+    },
+    {
+      "case_id": "fb-000010",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      }
+    },
+    {
+      "case_id": "fb-000011",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000012",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000013",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      },
+      "actual": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      }
+    },
+    {
+      "case_id": "fb-000014",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      }
+    },
+    {
+      "case_id": "fb-000015",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000016",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000017",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      },
+      "actual": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      }
+    },
+    {
+      "case_id": "fb-000018",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "honest_skip",
+        "feedback": "AI 暂时不可用，已使用基础评分。坦诚说会不会被重罚。"
+      }
+    },
+    {
+      "case_id": "fb-000019",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "empty",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000020",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      },
+      "actual": {
+        "fallback_level": 2,
+        "skip_type": "partial_attempt",
+        "feedback": "AI 暂时不可用，已使用基础评分。"
+      }
+    },
+    {
+      "case_id": "fb-000021",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      },
+      "actual": {
+        "fallback_level": 3,
+        "skip_type": null,
+        "feedback": "评估服务暂时不可用，请稍后查看详细反馈。"
+      }
+    },
+    {
+      "case_id": "fb-000022",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000023",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000024",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000025",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000026",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000027",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000028",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000029",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000030",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000031",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000032",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000033",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000034",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000035",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000036",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000037",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000038",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000039",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000040",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000041",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000042",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000043",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000044",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "fb-000045",
+      "domain": "fallback",
+      "passed": true,
+      "skipped": true,
+      "reason": "replay_scope=deferred（本轮不回放）",
+      "expected": {
+        "note": "错误上抛语义待接口层回放验证"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "sse-00001",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00002",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00003",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00004",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 5,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 5,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00005",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 1,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00006",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00007",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 4,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 4,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00008",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 6,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 6,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00009",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00010",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00011",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00012",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 4,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 4,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00013",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00014",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00015",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00016",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00017",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00018",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00019",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00020",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00021",
+      "domain": "sse",
+      "passed": true,
+      "skipped": true,
+      "reason": "客户端断连/重连场景，服务端回放不覆盖",
+      "expected": {
+        "terminal": "recovered"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "sse-00022",
+      "domain": "sse",
+      "passed": true,
+      "skipped": true,
+      "reason": "客户端断连/重连场景，服务端回放不覆盖",
+      "expected": {
+        "terminal": "recovered"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "sse-00023",
+      "domain": "sse",
+      "passed": true,
+      "skipped": true,
+      "reason": "客户端断连/重连场景，服务端回放不覆盖",
+      "expected": {
+        "terminal": "recovered"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "sse-00024",
+      "domain": "sse",
+      "passed": true,
+      "skipped": true,
+      "reason": "客户端断连/重连场景，服务端回放不覆盖",
+      "expected": {
+        "terminal": "recovered"
+      },
+      "actual": {}
+    },
+    {
+      "case_id": "sse-00025",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00026",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00027",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00028",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "done",
+        "chunk_count": 5,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "chunk",
+          "done"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 5,
+        "has_empty_fragment": true
+      }
+    },
+    {
+      "case_id": "sse-00029",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 0,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00030",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 1,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00031",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 2,
+        "has_empty_fragment": false
+      }
+    },
+    {
+      "case_id": "sse-00032",
+      "domain": "sse",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "error",
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      },
+      "actual": {
+        "event_types": [
+          "chunk",
+          "chunk",
+          "chunk",
+          "error"
+        ],
+        "terminal_count": 1,
+        "terminal_is_last": true,
+        "chunk_count": 3,
+        "has_empty_fragment": true
+      }
+    }
+  ]
+}

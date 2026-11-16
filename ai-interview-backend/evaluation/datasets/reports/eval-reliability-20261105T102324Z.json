@@ -1,0 +1,3447 @@
+{
+  "generated_at": "2026-11-05T10:23:24Z",
+  "dataset_version": "0.1.2-synthetic",
+  "code_sha": "4a092207fe96bc4250fcf5bc13a2bffbfbf8f089",
+  "command": "python scripts/dataset_reliability_replay.py --report",
+  "env": {
+    "python": "3.12.2",
+    "platform": "win32",
+    "redis": "127.0.0.1:6391",
+    "postgres": "127.0.0.1:5434"
+  },
+  "recovery_rate": {
+    "definition": "满足全部终态断言的恢复案例数 / 实际执行的恢复案例数（deferred/absorbed 另计）",
+    "recovered": 60,
+    "executed_recovery_cases": 60,
+    "rate": 1.0
+  },
+  "idempotency": {
+    "cases": 42,
+    "unique_record_violations": [],
+    "model_dedup_gap_cases": [
+      "dup-000003",
+      "dup-000008",
+      "dup-000013",
+      "dup-000018",
+      "dup-000023",
+      "dup-000028",
+      "dup-000033"
+    ],
+    "note": "主规范 §6.2 期望重复请求不重复调用模型；并发竞争行实测存在模型重复调用，见 model_dedup_gap_cases"
+  },
+  "counts": {
+    "total": 114,
+    "executed": 102,
+    "skipped": 12,
+    "passed": 102,
+    "failed": 0
+  },
+  "failure_case_ids": [],
+  "skipped_case_ids": [
+    {
+      "case_id": "int-000061",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000062",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000063",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000064",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000065",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000066",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000067",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000068",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000069",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000070",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000071",
+      "reason": "无忠实模拟（见 limits）"
+    },
+    {
+      "case_id": "int-000072",
+      "reason": "无忠实模拟（见 limits）"
+    }
+  ],
+  "limits": [
+    "恢复语义 = 整图重跑（带输入同 thread_id 重进），安全由幂等重放 + 唯一约束保证，非断点续跑（探针实测）",
+    "stub 模型层恒超时，评分统一走三级容错 Level 2/3；本回放测可靠性语义，不测评分质量",
+    "checkpoint_version_incompatible / corrupt_checkpoint_json / partial_checkpoint_write 等边类 deferred（无忠实模拟）",
+    "redis_unavailable 以节点级模拟注入近似（真实故障发生在 checkpoint 层）",
+    "并发重复提交的模型调用去重为独立观测维度（主规范 §6.2 期望 1 次），实测见 model_dedup 列"
+  ],
+  "results": [
+    {
+      "case_id": "int-000001",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000002",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000003",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000004",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000005",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000006",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000007",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000008",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000009",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000010",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000011",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000012",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000013",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000014",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000015",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000016",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000017",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000018",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000019",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000020",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000021",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000022",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000023",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000024",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000025",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000026",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000027",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000028",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000029",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000030",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000031",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000032",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "completed_with_fallback",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000033",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000034",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000035",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000036",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000037",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000038",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000039",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000040",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000041",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000042",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000043",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000044",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000045",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000046",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000047",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000048",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000049",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "rerun",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000050",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "rerun",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000051",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "recovery2",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000052",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "crash",
+            "crashed": true,
+            "error": "SimulatedWorkerDeath"
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "recovery2",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000053",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "controlled_error",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 0
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "error",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 0,
+        "terminal": "error"
+      }
+    },
+    {
+      "case_id": "int-000054",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "controlled_error",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 0
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "error",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 0,
+        "terminal": "error"
+      }
+    },
+    {
+      "case_id": "int-000055",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "controlled_error",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 0
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "error",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 0,
+        "terminal": "error"
+      }
+    },
+    {
+      "case_id": "int-000056",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "controlled_error",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 0
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "error",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 0,
+        "terminal": "error"
+      }
+    },
+    {
+      "case_id": "int-000057",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000058",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "recovered_completed",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "run1",
+            "terminal": "error",
+            "crashed": false
+          },
+          {
+            "label": "recovery1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000059",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "dup2",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "dup1",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "evaluate",
+          "generate_next",
+          "load_context",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000060",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "terminal": "idempotent_rerun",
+        "reexec": [
+          "load_context",
+          "evaluate",
+          "generate_next",
+          "save_results"
+        ],
+        "max_rows": 1
+      },
+      "actual": {
+        "attempts": [
+          {
+            "label": "dup1",
+            "terminal": "done",
+            "crashed": false
+          },
+          {
+            "label": "dup2",
+            "terminal": "done",
+            "crashed": false
+          }
+        ],
+        "reexec_nodes": [
+          "evaluate",
+          "generate_next",
+          "load_context",
+          "save_results"
+        ],
+        "candidate_rows": 1,
+        "terminal": "done"
+      }
+    },
+    {
+      "case_id": "int-000061",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000062",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000063",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000064",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000065",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000066",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000067",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000068",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000069",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000070",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000071",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "int-000072",
+      "domain": "recovery",
+      "passed": true,
+      "skipped": true,
+      "reason": "无忠实模拟（见 limits）",
+      "expected": {},
+      "actual": {}
+    },
+    {
+      "case_id": "dup-000001",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 2
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000002",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 3
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000003",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 4
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000004",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 5
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000005",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 6
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000006",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 7
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000007",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 8
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000008",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 9
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000009",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 1
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000010",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 2
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000011",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 3
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000012",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 4
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000013",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 5
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000014",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 6
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000015",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 7
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000016",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 8
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000017",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 9
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000018",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 1
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000019",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 2
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000020",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 3
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000021",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 4
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000022",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 5
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000023",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 6
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000024",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 7
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000025",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 8
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000026",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 9
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000027",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 1
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000028",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 2
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000029",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 3
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000030",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 4
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000031",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 5
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000032",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 6
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000033",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 7
+      },
+      "model_dedup_ok": false
+    },
+    {
+      "case_id": "dup-000034",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 8
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000035",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 9
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000036",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 1,
+        "model_calls": 1
+      },
+      "actual": {
+        "model_calls": 1,
+        "unique_records": 1,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 1
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000037",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000038",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000039",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000040",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000041",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    },
+    {
+      "case_id": "dup-000042",
+      "domain": "idempotency",
+      "passed": true,
+      "skipped": false,
+      "reason": null,
+      "expected": {
+        "unique_records": 2,
+        "model_calls": 2
+      },
+      "actual": {
+        "model_calls": 2,
+        "unique_records": 2,
+        "outcomes": [
+          "done",
+          "done"
+        ],
+        "idempotent_hits": 0
+      },
+      "model_dedup_ok": true
+    }
+  ]
+}

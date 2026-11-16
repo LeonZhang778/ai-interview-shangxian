@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, UploadFile, File, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
@@ -249,12 +250,12 @@ async def change_password(
     db: AsyncSession = Depends(get_db)
 ):
     """修改用户密码"""
-    if not current_user.verify_password(data.old_password):
+    if not await asyncio.to_thread(current_user.verify_password, data.old_password):
         return ApiResponse.error(message="当前密码不正确")
 
     if len(data.new_password) < 6:
         return ApiResponse.error(message="新密码至少6位")
 
-    current_user.hashed_password = User.get_password_hash(data.new_password)
+    current_user.hashed_password = await asyncio.to_thread(User.get_password_hash, data.new_password)
     await db.commit()
     return ApiResponse.success(data={"message": "密码修改成功"})

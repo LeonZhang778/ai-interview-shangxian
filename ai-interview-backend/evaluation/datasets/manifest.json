@@ -1,0 +1,133 @@
+{
+  "dataset_version": "0.1.2-synthetic",
+  "label_version": "0.1.0",
+  "generator": "dataset_gen_synthetic.py@0.1.0",
+  "seed": 20261105,
+  "built_at": "2026-11-05T09:23:48Z",
+  "total_rows": 377,
+  "counts": {
+    "resume_gold": 70,
+    "assessment_pairs": 24,
+    "sessions": 48,
+    "interruption_cases": 72,
+    "fallback_cases": 45,
+    "duplicate_cases": 42,
+    "workload_manifest": 36,
+    "expected_events": 32,
+    "regression_manifest": 8
+  },
+  "split_counts": {
+    "resume_gold": {
+      "trial": 40,
+      "dev": 18,
+      "val": 6,
+      "test": 6
+    },
+    "assessment_pairs": {
+      "trial": 0,
+      "dev": 18,
+      "val": 3,
+      "test": 3
+    },
+    "sessions": {
+      "trial": 0,
+      "dev": 30,
+      "val": 9,
+      "test": 9
+    },
+    "interruption_cases": {
+      "trial": 0,
+      "dev": 38,
+      "val": 20,
+      "test": 14
+    },
+    "fallback_cases": {
+      "trial": 0,
+      "dev": 33,
+      "val": 8,
+      "test": 4
+    },
+    "duplicate_cases": {
+      "trial": 0,
+      "dev": 28,
+      "val": 7,
+      "test": 7
+    },
+    "workload_manifest": {
+      "trial": 0,
+      "dev": 20,
+      "val": 8,
+      "test": 8
+    },
+    "expected_events": {
+      "trial": 0,
+      "dev": 16,
+      "val": 12,
+      "test": 4
+    },
+    "regression_manifest": {
+      "trial": 0,
+      "dev": 5,
+      "val": 3,
+      "test": 0
+    }
+  },
+  "group_counts": {
+    "resume_gold": 35,
+    "assessment_pairs": 8,
+    "sessions": 16,
+    "interruption_cases": 56,
+    "fallback_cases": 14,
+    "duplicate_cases": 18,
+    "workload_manifest": 18,
+    "expected_events": 8,
+    "regression_manifest": 5
+  },
+  "files": [
+    {
+      "path": "resume_parse/gold.jsonl",
+      "sha256": "24562127e7b5bd890eda60efbf12dc9557e47268616e17b87827c6bd819cd637",
+      "rows": 70
+    },
+    {
+      "path": "resume_parse/assessment_pairs.jsonl",
+      "sha256": "25da309b77b3da950ea4e22e7141d2aedefce388661823d5cfec11969fe974ec",
+      "rows": 24
+    },
+    {
+      "path": "interview_workflow/sessions.jsonl",
+      "sha256": "fc98cdc028bb9f5611607b2e84b23793b340d9e66a645900a7760225dbb6abd9",
+      "rows": 48
+    },
+    {
+      "path": "interview_workflow/interruption_cases.jsonl",
+      "sha256": "45b504db6a53e00ef2a15dcad2813ebc38dd3deb21d0af72a7e748ac0fc4247b",
+      "rows": 72
+    },
+    {
+      "path": "model_fallback_idempotency/fallback_cases.jsonl",
+      "sha256": "8f6f87cf007d29b32ecce9d1cd292d6d0c28b3dc319b1fbed0309fcba20379e3",
+      "rows": 45
+    },
+    {
+      "path": "model_fallback_idempotency/duplicate_cases.jsonl",
+      "sha256": "0e1bffa71c75a615456c14938229f2cac57a9dec0bd1b53fff6d7c7083fff1eb",
+      "rows": 42
+    },
+    {
+      "path": "async_sse/workload_manifest.jsonl",
+      "sha256": "541db4fa5185a2443e893ed5210fe30715a2e499f1840327fc2405842181c4c6",
+      "rows": 36
+    },
+    {
+      "path": "async_sse/expected_events.jsonl",
+      "sha256": "0216d63bcf59fd6eb5fcdd324af6e702bdd3a8421e56a1eb5887cfb9fd008bab",
+      "rows": 32
+    },
+    {
+      "path": "engineering_checks/regression_manifest.jsonl",
+      "sha256": "7092bdf9da503128ae9ee33b43278acad37f57ab94d9ea2e6e17323123bbe75d",
+      "rows": 8
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional, Dict
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
@@ -19,7 +20,7 @@ class BackofficeAuthService(AuthBase):
         result = await db.execute(admin_query)
         admin = result.scalar_one_or_none()
 
-        if not admin or not admin.verify_password(password):
+        if not admin or not await asyncio.to_thread(admin.verify_password, password):
             return None
         return admin
 
@@ -56,7 +57,7 @@ class BackofficeAuthService(AuthBase):
             refresh_token = AuthBase.create_refresh_token(str(admin.id))
 
             # 存储新的refresh token
-            hashed_token = AuthBase.hash_token(refresh_token)
+            hashed_token = await AuthBase.hash_token_async(refresh_token)
             token = AdminToken(
                 admin_id=admin.id,
                 token=hashed_token,
@@ -87,7 +88,7 @@ class BackofficeAuthService(AuthBase):
         result = await db.execute(token_query)
         token = result.scalar_one_or_none()
 
-        if not token or not AuthBase.verify_token_hash(refresh_token, token.token):
+        if not token or not await AuthBase.verify_token_hash_async(refresh_token, token.token):
             raise APIException(status_code=401, message="Invalid or expired refresh token")
 
         token.last_used_at = datetime.now(UTC)
@@ -115,7 +116,7 @@ class BackofficeAuthService(AuthBase):
         result = await db.execute(token_query)
         token = result.scalar_one_or_none()
 
-        if token:
+        if token and await AuthBase.verify_token_hash_async(refresh_token, token.token):
             token.is_active = False
             await db.commit()
 

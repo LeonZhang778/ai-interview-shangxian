@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional, Dict
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
@@ -43,7 +44,7 @@ class ClientAuthService(AuthBase):
 
             user = User(
                 email=email,
-                hashed_password=User.get_password_hash(random_password),
+                hashed_password=await asyncio.to_thread(User.get_password_hash, random_password),
                 first_name="游客",
                 last_name="",
                 is_guest=True,
@@ -60,7 +61,7 @@ class ClientAuthService(AuthBase):
             )
             refresh_token = AuthBase.create_refresh_token(str(user.id))
 
-            hashed_token = AuthBase.hash_token(refresh_token)
+            hashed_token = await AuthBase.hash_token_async(refresh_token)
             token_record = Token(
                 user_id=user.id,
                 token=hashed_token,
@@ -90,7 +91,7 @@ class ClientAuthService(AuthBase):
         result = await db.execute(user_query)
         user = result.scalar_one_or_none()
 
-        if not user or not user.verify_password(password):
+        if not user or not await asyncio.to_thread(user.verify_password, password):
             return None
         return user
 
@@ -117,7 +118,7 @@ class ClientAuthService(AuthBase):
 
             user = User(
                 email=email,
-                hashed_password=User.get_password_hash(user_data["password"]),
+                hashed_password=await asyncio.to_thread(User.get_password_hash, user_data["password"]),
                 first_name=user_data.get("first_name"),
                 last_name=user_data.get("last_name"),
                 phone=user_data.get("phone"),
@@ -144,7 +145,7 @@ class ClientAuthService(AuthBase):
 
             # 存储 refresh token
             from app.models.token import Token
-            hashed_token = AuthBase.hash_token(refresh_token)
+            hashed_token = await AuthBase.hash_token_async(refresh_token)
             token_record = Token(
                 user_id=user.id,
                 token=hashed_token,
@@ -249,7 +250,7 @@ class ClientAuthService(AuthBase):
             refresh_token = AuthBase.create_refresh_token(str(user.id))
 
             # 存储 refresh token
-            hashed_token = AuthBase.hash_token(refresh_token)
+            hashed_token = await AuthBase.hash_token_async(refresh_token)
             token = Token(
                 user_id=user.id,
                 token=hashed_token,
@@ -321,7 +322,7 @@ class ClientAuthService(AuthBase):
             )
 
             # 存储新的  refresh token
-            hashed_token = AuthBase.hash_token(refresh_token)
+            hashed_token = await AuthBase.hash_token_async(refresh_token)
             token = Token(
                 user_id=user.id,
                 token=hashed_token,
@@ -364,7 +365,7 @@ class ClientAuthService(AuthBase):
         result = await db.execute(token_query)
         token = result.scalar_one_or_none()
 
-        if not token or not AuthBase.verify_token_hash(refresh_token, token.token):
+        if not token or not await AuthBase.verify_token_hash_async(refresh_token, token.token):
             raise APIException(status_code=401, message="无效或已过期的刷新令牌")
 
         # 检查用户状态
@@ -405,7 +406,7 @@ class ClientAuthService(AuthBase):
         result = await db.execute(token_query)
         token = result.scalar_one_or_none()
 
-        if token and AuthBase.verify_token_hash(refresh_token, token.token):
+        if token and await AuthBase.verify_token_hash_async(refresh_token, token.token):
             token.is_active = False
             await db.commit()
 
@@ -451,7 +452,7 @@ class ClientAuthService(AuthBase):
                 raise APIException(status_code=404, message="用户不存在")
 
             # 更新密码
-            user.hashed_password = User.get_password_hash(new_password)
+            user.hashed_password = await asyncio.to_thread(User.get_password_hash, new_password)
 
             # 清除所有现有令牌（强制重新登录）
             await db.execute(

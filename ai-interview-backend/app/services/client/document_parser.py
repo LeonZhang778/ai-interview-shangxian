@@ -294,8 +294,8 @@ def _extract_docx_images(document) -> list[tuple[str, bytes]]:
     return images
 
 
-def parse_text(file_path: str) -> "ParsedDocument":
-    doc = ParsedDocument(source_type="txt")
+def parse_text(file_path: str, source_type: str = "txt") -> "ParsedDocument":
+    doc = ParsedDocument(source_type=source_type)
     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
         doc.text = f.read().strip()
     doc.page_count = 1
@@ -307,6 +307,8 @@ def parse_document(file_path: str, file_name: str) -> "ParsedDocument":
     ext = os.path.splitext(file_name)[1].lower()
     if ext == ".pdf":
         return parse_pdf(file_path)
+    if ext == ".md":
+        return parse_text(file_path, source_type="md")
     if ext in (".docx",):
         return parse_docx(file_path)
     if ext in (".txt", ".md", ".text"):

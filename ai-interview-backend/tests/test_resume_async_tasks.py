@@ -66,6 +66,16 @@ def test_extract_docx_text_reads_paragraphs(tmp_path):
     assert "FastAPI 后端开发" in text
 
 
+def test_parse_markdown_keeps_markdown_source_type(tmp_path):
+    path = tmp_path / "resume.md"
+    path.write_text("# Resume\n\nPython backend engineer", encoding="utf-8")
+
+    parsed = resume_module.parse_document(str(path), path.name)
+
+    assert parsed.source_type == "md"
+    assert "Python backend engineer" in parsed.text
+
+
 def test_parse_resume_record_marks_completed(monkeypatch, tmp_path):
     path = tmp_path / "resume.docx"
     document = Document()
