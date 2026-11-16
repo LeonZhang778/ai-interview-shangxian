@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14161d"/>
+      <stop offset="1" stop-color="#0a0a0a"/>
+    </linearGradient>
+    <linearGradient id="fg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7EA2FF"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- 对话气泡 -->
+  <path d="M18 20 H 42 A 7 7 0 0 1 49 27 V 35 A 7 7 0 0 1 42 42 H 32 L 23 50 V 42 H 18 A 7 7 0 0 1 11 35 V 27 A 7 7 0 0 1 18 20 Z"
+    fill="none" stroke="url(#fg)" stroke-width="3.5" stroke-linejoin="round" transform="translate(3 2)"/>
+  <!-- 气泡内三点 -->
+  <circle cx="25" cy="33" r="2.6" fill="#7EA2FF" transform="translate(3 2)"/>
+  <circle cx="33" cy="33" r="2.6" fill="#9AB6FF" transform="translate(3 2)"/>
+  <circle cx="41" cy="33" r="2.6" fill="#B7C8FE" transform="translate(3 2)"/>
+  <!-- 右上闪光 -->
+  <path d="M50 10 L 51.8 15.2 L 57 17 L 51.8 18.8 L 50 24 L 48.2 18.8 L 43 17 L 48.2 15.2 Z" fill="#B7C8FE"/>
+</svg>
