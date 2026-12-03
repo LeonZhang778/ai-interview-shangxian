@@ -95,20 +95,20 @@ class Settings(BaseSettings):
     AWS_ENDPOINT: str = "https://s3.amazonaws.com"
 
     # OpenAI 配置
-    OPENAI_API_KEY: str = “your-openai-api-key”
+    OPENAI_API_KEY: str = "your-openai-api-key"
 
     # AI 配置（OpenAI 兼容接口）
     # 注意：自 v2.0 起，AI 服务商配置已迁移至数据库（ai_providers 表），
     # 由后台管理页面统一管理。以下字段仅作为系统级兜底配置保留。
-    AI_API_KEY: str = “”
-    AI_BASE_URL: str = “https://sub.anzhiyu.com/v1”
-    AI_MODEL: str = “grok-4.3”
+    AI_API_KEY: str = ""
+    AI_BASE_URL: str = "https://sub.anzhiyu.com/v1"
+    AI_MODEL: str = "grok-4.3"
     # 备用模型：主模型不可用时的降级模型，留空则不降级（与 LangGraph 三级容错呼应）
-    AI_MODEL_FALLBACK: str = “”
+    AI_MODEL_FALLBACK: str = ""
     AI_TIMEOUT: int = 30
-    # 流式调用的”建连超时”：仅覆盖建立连接/拿到首个响应对象，通常几百毫秒内完成。
+    # 流式调用的"建连超时"：仅覆盖建立连接/拿到首个响应对象，通常几百毫秒内完成。
     AI_STREAM_CONNECT_TIMEOUT: int = 20
-    # 流式调用的”空闲超时”：已建连后，若超过该秒数没有新的 token 到达则判定流已死。
+    # 流式调用的"空闲超时"：已建连后，若超过该秒数没有新的 token 到达则判定流已死。
     # 用于避免上游中转断连后僵死（此前只保护建连、token 循环无限等待）。
     AI_STREAM_IDLE_TIMEOUT: int = 30
     AI_MAX_RETRIES: int = 3
