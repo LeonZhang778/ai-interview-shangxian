@@ -137,6 +137,11 @@ BACKOFFICE_ROUTES = [
         tags=["backoffice-admin"]
     ),
     RouteConfig(
+        module_path="app.api.backoffice.v1.ai_provider",
+        prefix=f"{settings.API_V1_STR}/backoffice/ai-providers",
+        tags=["backoffice-ai-provider"]
+    ),
+    RouteConfig(
         module_path="app.api.backoffice.v1.aws",
         prefix=f"{settings.API_V1_STR}/backoffice/aws",
         tags=["backoffice-aws"]

@@ -256,11 +256,11 @@ async def evaluate_node(state: dict, runtime=None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 节点 3：生成下一题 / 标记完成
+# 节点 3：判断下一步 / 标记完成
 # ---------------------------------------------------------------------------
 
-async def generate_next_node(state: dict, runtime=None) -> dict:
-    """判断是否最后一题，生成下一题或标记面试结束"""
+async def determine_next_step_node(state: dict, runtime=None) -> dict:
+    """根据当前题号判断是否结束，并给出下一题"""
     if state.get("error"):
         return {"is_finished": False, "next_question": None}
 
@@ -274,7 +274,7 @@ async def generate_next_node(state: dict, runtime=None) -> dict:
         return {
             "is_finished": True,
             "next_question": None,
-            "overall_score": 0.0,  # 由 save_results 计算
+            "overall_score": 0.0,  # 由 persist_interview_turn 计算
         }
     else:
         return {
@@ -284,11 +284,11 @@ async def generate_next_node(state: dict, runtime=None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 节点 4：保存结果到 DB
+# 节点 4：持久化本轮面试结果
 # ---------------------------------------------------------------------------
 
-async def save_results_node(state: dict, runtime=None) -> dict:
-    """保存评估结果、推进面试进度、生成报告、发送通知"""
+async def persist_interview_turn_node(state: dict, runtime=None) -> dict:
+    """保存本轮评估结果并推进面试，结束时触发通知和报告任务"""
     # 如果上游已出错，返回错误结果
     if state.get("error"):
         return {"result": {"error": state["error"]}}
@@ -318,7 +318,7 @@ async def save_results_node(state: dict, runtime=None) -> dict:
     if existing:
         interview_metrics.increment("idempotent_submission_total")
         logger.warning(
-            f"[save_results] 幂等跳过：第 {current_index} 题已存在评分，"
+            f"[persist_interview_turn] 幂等跳过：第 {current_index} 题已存在评分，"
             f"避免重复写入（score={existing.score}）"
         )
         return {
@@ -440,7 +440,7 @@ async def save_results_node(state: dict, runtime=None) -> dict:
         if existing is None:
             raise
         logger.warning(
-            "[save_results] 并发重复提交被唯一约束拦下，按幂等返回："
+            "[persist_interview_turn] 并发重复提交被唯一约束拦下，按幂等返回："
             f"interview_id={interview_id} index={current_index}"
         )
         interview_metrics.increment("idempotent_submission_total")

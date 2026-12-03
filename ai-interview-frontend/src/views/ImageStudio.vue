@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="image-studio">
     <div class="studio-header">
       <h1>AI 画图</h1>
@@ -145,7 +144,6 @@ import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { generateImage, getImageTasks, getImageTask, deleteImageTask } from '../api/image'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getSiteInfo } from '../api/config'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 
 const form = reactive({

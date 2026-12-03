@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="announcement-detail-page">
     <div class="container">
       <div class="page-header">
@@ -39,7 +38,6 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getAnnouncementDetail } from '../api/announcement'
 import { escapeHtml } from '../utils/html'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 

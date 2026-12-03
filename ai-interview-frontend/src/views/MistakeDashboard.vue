@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="mistake-page">
     <div class="page-header">
       <button type="button" class="back-btn" @click="router.push('/learning-notes')">返回笔记</button>
@@ -105,7 +104,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import StarryBackground from '../components/StarryBackground.vue'
 import { getMistakeDashboard, getWeaknessRecommendations } from '../api/learningNote'
 
 const router = useRouter()

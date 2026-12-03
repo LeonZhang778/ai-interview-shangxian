@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="submit-page">
     <div class="page-header">
       <h1>{{ isEditMode ? '编辑面经' : '投稿面经' }}</h1>
@@ -128,7 +127,6 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { submitExperience, getMyExperienceDetail, updateMyExperience } from '../api/experience'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import { renderExperienceContent } from '../utils/experienceContent'
 

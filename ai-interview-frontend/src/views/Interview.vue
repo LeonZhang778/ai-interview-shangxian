@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="interview-page">
     <!-- 面试准备动画 -->
     <div v-if="preparing" class="prepare-overlay">
@@ -206,12 +205,9 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { submitAnswerStream, getMessages, regenerateReport } from '../api/interview'
 import { escapeHtml } from '../utils/html'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 
 const route = useRoute()
-const authStore = useAuthStore()
-const interviewId = route.params.id
 
 const messages = ref([])
 const answer = ref('')
@@ -524,19 +520,19 @@ async function handleSubmit() {
   50% { transform: translateY(-8px); }
 }
 .prepare-progress {
-  width: 280px; height: 6px; background: rgba(128, 128, 128,0.1); border-radius: 3px;
+  width: 280px; height: 4px; background: var(--border-default); border-radius: 2px;
   margin: 16px auto 0; overflow: hidden;
 }
 .prepare-bar {
   height: 100%; background: var(--accent-primary);
-  border-radius: 3px; transition: width 0.3s ease;
+  border-radius: 2px; transition: width 0.3s ease;
 }
 
 /* 顶部 */
 .interview-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-default);
-  font-size: 14px; font-weight: 600; backdrop-filter: none;
+  font-size: 14px; font-weight: 600;
 }
 .progress { color: var(--text-muted); font-weight: 400; }
 
@@ -550,7 +546,7 @@ async function handleSubmit() {
 .gap-panel summary { cursor:pointer; padding:10px 12px; font-size:13px; font-weight:600; color:var(--text-primary); }
 .gap-content { padding:0 12px 12px; }
 .gap-score { font-size:12px; color:var(--text-muted); margin-bottom:8px; }
-.gap-score strong { color:var(--accent-light); font-size:17px; margin-left:6px; }
+.gap-score strong { color:var(--accent-primary); font-size:17px; margin-left:6px; }
 .gap-score span { margin-left:2px; }
 .gap-section { margin-top:10px; }
 .gap-section h4 { font-size:12px; color:var(--text-muted); margin-bottom:6px; }
@@ -573,23 +569,34 @@ async function handleSubmit() {
 
 /* 头像 */
 .avatar-col { flex-shrink: 0; margin-top: 2px; }
-.ai-avatar { border-radius: 50%; filter: none; }
-.ai-avatar.thinking { animation: avatarPulse 1.5s ease-in-out infinite; }
-@keyframes avatarPulse {
-  0%, 100% { filter: none; }
-  50% { filter: none; }
-}
+.ai-avatar { border-radius: 50%; }
 .user-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .user-avatar-placeholder {
   width: 36px; height: 36px; border-radius: 50%;
-  background: var(--accent-primary); color: var(--bg-base); display: flex; align-items: center; justify-content: center;
+  background: var(--bg-hover); border: 1px solid var(--border-default);
+  color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
   font-size: 14px; font-weight: 600;
 }
 
 /* 气泡 */
 .bubble { max-width: 70%; padding: 12px 16px; border-radius: 8px; font-size: 14px; line-height: 1.6; }
-.interviewer .bubble { background: var(--bg-hover); border:1px solid var(--border-default); border-bottom-left-radius: 4px; color: var(--text-primary); }
-.candidate .bubble { background: var(--accent-primary); color: var(--bg-base); border-bottom-right-radius: 4px; }
+
+/* AI 气泡：左侧，轻边框 */
+.interviewer .bubble {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-bottom-left-radius: 4px;
+  color: var(--text-primary);
+}
+
+/* 用户气泡：右侧，深色但不用强调色，不 AI 感 */
+.candidate .bubble {
+  background: var(--bg-hover);
+  border: 1px solid var(--border-hover);
+  border-bottom-right-radius: 4px;
+  color: var(--text-primary);
+}
+
 .thinking-bubble { color: var(--text-muted); font-style: italic; }
 .dot-animation .dots::after { content: ''; animation: dots 1.5s steps(4, end) infinite; }
 @keyframes dots {
@@ -598,17 +605,15 @@ async function handleSubmit() {
 .streaming-content { display: inline; }
 .cursor-blink { display: inline; animation: blink 0.8s step-end infinite; color: var(--accent-primary); font-size: 14px; }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-.bubble-score { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.15); font-size: 13px; }
-.interviewer .bubble-score { border-top-color: rgba(128, 128, 128,0.12); }
+.bubble-score { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-default); font-size: 13px; }
 
-/* 面试官评语气泡：用左侧强调色边框与普通题目气泡区分，且不与下一题混淆 */
+/* 评语气泡：金色左边框 */
 .feedback-message .feedback-bubble {
-  border-left: 3px solid var(--accent-primary, #A3A3A3);
-  background: rgba(128, 128, 128, 0.06);
+  border-left: 3px solid var(--accent-primary);
+  background: var(--bg-card);
 }
-.feedback-message .ai-avatar { filter: none; }
 .evaluation-details { margin-top:10px; border-top:1px solid var(--border-default); padding-top:8px; font-size:12px; }
-.evaluation-details summary { cursor:pointer; color:var(--accent-light); }
+.evaluation-details summary { cursor:pointer; color:var(--accent-primary); }
 .evaluation-dimension { margin-top:10px; padding-top:8px; border-top:1px solid var(--border-default); }
 .evaluation-dimension-header { display:flex; justify-content:space-between; gap:8px; color:var(--text-secondary); }
 .evaluation-dimension-header strong { color:var(--text-primary); }
@@ -618,12 +623,11 @@ async function handleSubmit() {
 .evaluation-details li { line-height:1.5; }
 
 /* 输入 */
-.input-area { padding: 16px 20px; background: var(--bg-surface); border-top: 1px solid var(--border-default); display: flex; gap: 12px; align-items: flex-end; backdrop-filter: none; }
+.input-area { padding: 16px 20px; background: var(--bg-surface); border-top: 1px solid var(--border-default); display: flex; gap: 12px; align-items: flex-end; }
 .input-area textarea { flex: 1; resize: none; font-family: inherit; }
 .input-area.finished { flex-direction: column; justify-content: center; align-items: center; padding: 24px; gap: 14px; }
 .input-area.finished > p { font-size: 18px; font-weight: 600; }
 
-/* 报告生成中：等就绪标记期间展示，避免把用户直接送进空白报告页 */
 .report-pending { display: flex; align-items: center; gap: 8px; font-size: 15px !important; color: var(--text-secondary); }
 .report-hint { font-size: 13px !important; font-weight: 400 !important; color: var(--text-secondary); opacity: 0.75; }
 .report-actions { display: flex; gap: 12px; align-items: center; }
@@ -633,10 +637,10 @@ async function handleSubmit() {
   border: 1px solid var(--border-default); text-decoration: none;
   transition: color .15s, border-color .15s;
 }
-.btn-ghost:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+.btn-ghost:hover { color: var(--text-primary); border-color: var(--border-hover); }
 .poll-spinner {
   width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
-  border: 2px solid var(--border-default); border-top-color: #A3A3A3;
+  border: 2px solid var(--border-default); border-top-color: var(--accent-primary);
   animation: poll-spin .8s linear infinite;
 }
 @keyframes poll-spin { to { transform: rotate(360deg); } }

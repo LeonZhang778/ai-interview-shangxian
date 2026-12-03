@@ -31,40 +31,103 @@ from app.prompts.interview import (
 
 logger = logging.getLogger(__name__)
 
-# 使用 OpenAI 兼容 API
-# - client：默认通道（现为 DeepSeek），供全部业务调用
-# - qwen_client：历史千问 DashScope 槽位，已停用。AI_QWEN_API_KEY 留空时
-#   所有 provider="qwen" 的调用自动落回默认通道，无需改调用点。
-client = AsyncOpenAI(
-    api_key=settings.AI_API_KEY,
-    base_url=settings.AI_BASE_URL
-)
-
-qwen_client = AsyncOpenAI(
-    api_key=settings.AI_QWEN_API_KEY,
-    base_url=settings.AI_QWEN_BASE_URL
-)
+# Redis cache key prefix for active provider config
+ACTIVE_PROVIDER_CACHE_KEY_PREFIX = "active_provider:"
+PROVIDER_CACHE_TTL = 300  # 5 minutes
 
 
-def _resolve_provider(provider: str):
+async def _get_active_provider(provider_type: str = "text") -> dict:
     """
-    按通道名解析出 (client, model)。
-
-    千问通道未配置 key 时降级到默认通道，避免整块功能不可用。
-    当前生产已将 AI_QWEN_API_KEY 置空，历史 provider="qwen" 调用统一走默认通道。
+    从数据库获取激活的服务商配置，带 Redis 缓存
 
     Args:
-        provider: "qwen" 走历史千问槽位，其它值走默认通道
+        provider_type: "text" (文本生成) 或 "image" (图片生成)
 
     Returns:
-        (AsyncOpenAI 客户端, 模型名称)
+        服务商配置字典，包含 base_url, api_key, selected_model, extra_headers, extra_options
+
+    Raises:
+        ServerError: 未找到激活的服务商配置
     """
-    if provider == "qwen":
-        if settings.AI_QWEN_API_KEY:
-            return qwen_client, settings.AI_QWEN_MODEL
-        # 预期行为（千问通道已停用），用 debug 避免每道题刷一条 warning
-        logger.debug("AI_QWEN_API_KEY 未配置，改用默认通道")
-    return client, settings.AI_MODEL
+    from app.services.common.redis import redis_client
+    from app.db.session import get_db
+    from app.models.ai_provider import AIProvider
+    from sqlalchemy import select
+    from app.exceptions.http_exceptions import ServerError
+
+    cache_key = f"{ACTIVE_PROVIDER_CACHE_KEY_PREFIX}{provider_type}"
+
+    # Try Redis cache first
+    cached = await redis_client.get(cache_key)
+    if cached:
+        try:
+            return json.loads(cached)
+        except Exception as e:
+            logger.warning(f"Failed to parse cached provider config: {e}")
+
+    # Cache miss - query database
+    async for db in get_db():
+        try:
+            result = await db.execute(
+                select(AIProvider).where(
+                    AIProvider.provider_type == provider_type,
+                    AIProvider.is_active == True
+                )
+            )
+            provider = result.scalar_one_or_none()
+
+            if not provider:
+                raise ServerError(
+                    message=f"未找到激活的 {provider_type} 类型服务商配置，请在后台管理中配置并激活"
+                )
+
+            if not provider.selected_model:
+                raise ServerError(
+                    message=f"服务商 '{provider.name}' 未选择模型，请在后台管理中配置"
+                )
+
+            # Build config dict
+            config = {
+                "name": provider.name,
+                "base_url": provider.base_url,
+                "api_key": provider.api_key,
+                "selected_model": provider.selected_model,
+                "extra_headers": provider.extra_headers or {},
+                "extra_options": provider.extra_options or {},
+            }
+
+            # Cache for TTL seconds
+            try:
+                await redis_client.set_with_ttl(
+                    cache_key,
+                    json.dumps(config),
+                    ttl=PROVIDER_CACHE_TTL
+                )
+            except Exception as e:
+                logger.warning(f"Failed to cache provider config: {e}")
+
+            return config
+
+        finally:
+            await db.close()
+            break
+
+
+def _get_client(provider_config: dict) -> AsyncOpenAI:
+    """
+    根据服务商配置构建 AsyncOpenAI 客户端
+
+    Args:
+        provider_config: 服务商配置字典，包含 base_url, api_key, extra_headers
+
+    Returns:
+        配置好的 AsyncOpenAI 客户端实例
+    """
+    return AsyncOpenAI(
+        api_key=provider_config["api_key"],
+        base_url=provider_config["base_url"],
+        default_headers=provider_config.get("extra_headers") or {},
+    )
 
 
 class AIService:
@@ -175,7 +238,6 @@ class AIService:
         messages: list,
         temperature: float,
         model: str,
-        provider: str = "default",
         *,
         max_tokens: int = 8192,
         reasoning_effort: Optional[str] = None,
@@ -185,7 +247,7 @@ class AIService:
         """底层单次模型调用（含超时与空响应处理），供主/备模型复用。
 
         Args:
-            provider: "qwen" 走千问通道，其它值走默认通道
+            provider: 已废弃，始终从数据库加载激活的 text 类型服务商
             max_tokens: 输出上限。默认 8192 而非 4096：推理模型会先消耗 reasoning
                 额度，评分/差距分析这类「自然语言 + 结构化 JSON」的输出很容易在 4096
                 处被截断，表现为 JSON 缺失并静默回落兜底（线上已复现）
@@ -193,7 +255,9 @@ class AIService:
             response_format: 透传给上游，如 {"type": "json_object"} 强约束返回对象
             timeout: 单次调用超时秒数，默认取 settings.AI_TIMEOUT
         """
-        active_client, _ = _resolve_provider(provider)
+        provider_config = await _get_active_provider("text")
+        active_client = _get_client(provider_config)
+        model = provider_config["selected_model"]
         request_kwargs: dict = {
             "model": model,
             "messages": messages,
@@ -235,7 +299,6 @@ class AIService:
         messages: list,
         temperature: float,
         model: str,
-        provider: str = "default",
         *,
         max_tokens: int = 8192,
         reasoning_effort: Optional[str] = None,
@@ -243,12 +306,14 @@ class AIService:
         """底层流式模型调用，供主/备模型复用。
 
         Args:
-            provider: "qwen" 走千问通道，其它值走默认通道
+            provider: 已废弃，始终从数据库加载激活的 text 类型服务商
             max_tokens: 输出上限。默认 8192 而非 4096：评分要输出「评语 + 每个维度的
                 结构化 JSON」，推理模型上 4096 会在 __EVALUATION_JSON__ 之后被截断
             reasoning_effort: 透传 low/high/max
         """
-        active_client, _ = _resolve_provider(provider)
+        provider_config = await _get_active_provider("text")
+        active_client = _get_client(provider_config)
+        model = provider_config["selected_model"]
         connect_timeout = getattr(settings, "AI_STREAM_CONNECT_TIMEOUT", 20)
         idle_timeout = getattr(settings, "AI_STREAM_IDLE_TIMEOUT", 30)
         stream_kwargs: dict = {
@@ -292,20 +357,21 @@ class AIService:
 
     @staticmethod
     async def _chat(
-        messages: list, temperature: float = 0.7, provider: str = "default", **kwargs
+        messages: list, temperature: float = 0.7, **kwargs
     ) -> str:
-        """基础对话补全调用：按 provider 选通道，主模型失败自动降级到备用模型
+        """基础对话补全调用：从数据库加载激活服务商，主模型失败自动降级到备用模型
         （动态路由 / 模型降级，与三级容错呼应）。
 
         Args:
-            provider: "qwen" 走千问通道，其它值走默认通道
+            provider: 已废弃，始终从数据库加载激活的 text 类型服务商
             **kwargs: 透传给 _call_model（max_tokens / reasoning_effort /
                 response_format / timeout），主备两次调用使用同一组参数
         """
-        _, active_model = _resolve_provider(provider)
+        provider_config = await _get_active_provider("text")
+        active_model = provider_config["selected_model"]
         try:
             return await AIService._call_model(
-                messages, temperature, active_model, provider, **kwargs
+                messages, temperature, active_model, **kwargs
             )
         except Exception as e:
             fallback = getattr(settings, "AI_MODEL_FALLBACK", "")
@@ -314,26 +380,27 @@ class AIService:
                     f"[模型降级] 主模型 {active_model} 失败，切换备用模型 {fallback}: {e}"
                 )
                 return await AIService._call_model(
-                    messages, temperature, fallback, provider, **kwargs
+                    messages, temperature, fallback, **kwargs
                 )
             raise
 
     @staticmethod
     async def _chat_stream(
-        messages: list, temperature: float = 0.7, provider: str = "default", **kwargs
+        messages: list, temperature: float = 0.7, **kwargs
     ):
-        """流式对话补全调用：按 provider 选通道，主模型失败自动降级到备用模型（动态路由 / 模型降级）。
+        """流式对话补全调用：从数据库加载激活服务商，主模型失败自动降级到备用模型（动态路由 / 模型降级）。
 
         Args:
-            provider: "qwen" 走千问通道，其它值走默认通道
+            provider: 已废弃，始终从数据库加载激活的 text 类型服务商
             **kwargs: 透传给 _call_model_stream（max_tokens / reasoning_effort）
         """
-        _, active_model = _resolve_provider(provider)
+        provider_config = await _get_active_provider("text")
+        active_model = provider_config["selected_model"]
         fallback = getattr(settings, "AI_MODEL_FALLBACK", "")
         use_fallback = bool(fallback) and fallback != active_model
         try:
             async for chunk in AIService._call_model_stream(
-                messages, temperature, active_model, provider, **kwargs
+                messages, temperature, active_model, **kwargs
             ):
                 yield chunk
         except Exception as e:
@@ -342,7 +409,7 @@ class AIService:
                     f"[模型降级-stream] 主模型 {active_model} 失败，切换备用模型 {fallback}: {e}"
                 )
                 async for chunk in AIService._call_model_stream(
-                    messages, temperature, fallback, provider, **kwargs
+                    messages, temperature, fallback, **kwargs
                 ):
                     yield chunk
             else:
@@ -426,18 +493,20 @@ class AIService:
         from app.services.common.redis import redis_client
         from app.schemas.client.parsed_resume import ParsedResume
 
+        # 从数据库加载激活的 text 类型服务商配置
+        provider_config = await _get_active_provider("text")
+
+        response_format = {"type": "json_object"}
         # Hash the complete input together with model/prompt versions to avoid
         # serving a different resume's result when their first 500 characters match.
-        _, model_name = _resolve_provider("qwen")
-        uses_qwen_credentials = bool(settings.AI_QWEN_API_KEY)
         cache_input = json.dumps(
             {
                 "version": RESUME_PARSE_PROMPT_VERSION,
-                "provider": "qwen" if uses_qwen_credentials else "default",
-                "model": model_name,
-                "fallback_model": getattr(settings, "AI_MODEL_FALLBACK", ""),
-                "base_url": settings.AI_QWEN_BASE_URL if uses_qwen_credentials else settings.AI_BASE_URL,
+                "provider_id": provider_config.get("provider_id"),
+                "model": provider_config["selected_model"],
+                "base_url": provider_config["base_url"],
                 "temperature": 0.3,
+                "response_format": response_format,
                 "resume_sha256": hashlib.sha256(resume_text.encode("utf-8")).hexdigest(),
             },
             ensure_ascii=False,
@@ -451,7 +520,11 @@ class AIService:
             {"role": "system", "content": RESUME_PARSE_PROMPT["system"]},
             {"role": "user", "content": RESUME_PARSE_PROMPT["user"].format(resume_text=resume_text)},
         ]
-        result = await AIService._chat(messages, temperature=0.3, provider="qwen")
+        result = await AIService._chat(
+            messages,
+            temperature=0.3,
+            response_format=response_format,
+        )
         parsed = ParsedResume.model_validate(AIService._extract_json(result)).model_dump()
 
         # 写入缓存（TTL 1 小时）
@@ -513,7 +586,7 @@ class AIService:
                 ),
             },
         ]
-        result = await AIService._chat(messages, temperature=0.4, provider="qwen")
+        result = await AIService._chat(messages, temperature=0.4)
         return AIService._extract_json(result)
 
     @staticmethod
@@ -538,7 +611,6 @@ class AIService:
         result = await AIService._chat(
             messages,
             temperature=0.2,
-            provider="qwen",
             max_tokens=8192,
             reasoning_effort="low",
             response_format={"type": "json_object"},
@@ -611,7 +683,7 @@ class AIService:
         # 出题契约必须是裸 JSON 数组，不能加 response_format=json_object；
         # 仅提高输出上限，避免推理模型把额度烧在 reasoning 上导致 content 为空。
         result = await AIService._chat(
-            messages, temperature=0.7, provider="qwen", max_tokens=8192
+            messages, temperature=0.7, max_tokens=8192
         )
         questions = AIService._extract_json(result)
 
@@ -654,7 +726,7 @@ class AIService:
                 ),
             },
         ]
-        result = await AIService._chat(messages, temperature=0.7, provider="qwen")
+        result = await AIService._chat(messages, temperature=0.7)
         questions = AIService._extract_json(result)
 
         # 写入缓存（TTL 1 小时）
@@ -712,7 +784,7 @@ class AIService:
                 ),
             },
         ]
-        result = await AIService._chat(messages, temperature=0.1, provider="qwen")
+        result = await AIService._chat(messages, temperature=0.1)
         evaluation = AIService._extract_json(result)
 
         # 写入缓存（TTL 30 分钟）
@@ -818,7 +890,7 @@ class AIService:
         # 会被 reasoning 和长 JSON 撑爆，__EVALUATION_JSON__ 之后的内容缺失，
         # 评分静默回落兜底 5.0（线上实测：评语正常但 done 是「评估服务暂时不可用」）。
         async for chunk in AIService._chat_stream(
-            messages, temperature=0.1, provider="qwen", max_tokens=8192
+            messages, temperature=0.1, max_tokens=8192
         ):
             yield chunk
 
@@ -880,7 +952,7 @@ class AIService:
                 ),
             },
         ]
-        result = await AIService._chat(messages, temperature=0.5, provider="qwen")
+        result = await AIService._chat(messages, temperature=0.5)
         report = AIService._extract_json(result)
 
         # 写入缓存（TTL 1 小时）

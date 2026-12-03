@@ -57,12 +57,12 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  const authStore = useAuthStore()
-  if (to.meta.auth && !authStore.isLoggedIn) {
-    next('/login')
-  } else {
+  // const authStore = useAuthStore()
+  // if (to.meta.auth && !authStore.isLoggedIn) {
+  //   next('/login')
+  // } else {
     next()
-  }
+  // }
 })
 
 router.afterEach((to) => {

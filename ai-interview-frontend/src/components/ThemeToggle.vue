@@ -1,5 +1,5 @@
 <template>
-  <button class="theme-toggle" @click="toggleTheme" :title="theme === 'dark' ? '切换浅色模式' : '切换深色模式'">
+  <button class="theme-toggle" @click="toggleTheme" :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'" :title="theme === 'dark' ? '切换浅色模式' : '切换深色模式'">
     <span class="toggle-track" :class="{ light: theme === 'light' }">
       <span class="toggle-icon sun" :class="{ active: theme === 'light' }">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">

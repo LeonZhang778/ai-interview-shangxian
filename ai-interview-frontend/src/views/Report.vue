@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="container">
     <div v-if="loading" class="loading">加载报告中...</div>
 
@@ -244,7 +243,6 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getReport, shareInterview, unshareInterview, exportReportDocx, regenerateReport } from '../api/interview'
 import { generateFromInterview, recommendForInterview } from '../api/learningNote'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 
 const route = useRoute()

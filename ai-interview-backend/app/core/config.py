@@ -95,35 +95,25 @@ class Settings(BaseSettings):
     AWS_ENDPOINT: str = "https://s3.amazonaws.com"
 
     # OpenAI 配置
-    OPENAI_API_KEY: str = "your-openai-api-key"
+    OPENAI_API_KEY: str = “your-openai-api-key”
 
-    # 图片生成服务配置
-    POLLINATIONS_API_KEY: str = ""
-
-    # AI 配置（OpenAI 兼容接口，默认使用 Grok 中转站）
-    AI_API_KEY: str = ""
-    AI_BASE_URL: str = "https://sub.anzhiyu.com/v1"
-    AI_MODEL: str = "grok-4.3"
+    # AI 配置（OpenAI 兼容接口）
+    # 注意：自 v2.0 起，AI 服务商配置已迁移至数据库（ai_providers 表），
+    # 由后台管理页面统一管理。以下字段仅作为系统级兜底配置保留。
+    AI_API_KEY: str = “”
+    AI_BASE_URL: str = “https://sub.anzhiyu.com/v1”
+    AI_MODEL: str = “grok-4.3”
     # 备用模型：主模型不可用时的降级模型，留空则不降级（与 LangGraph 三级容错呼应）
-    AI_MODEL_FALLBACK: str = ""
-    XAI_API_KEY: str = ""
-    GROK_MODELS_BASE_URL: str = ""
-    GROK_MODEL: str = "grok-4.3"
+    AI_MODEL_FALLBACK: str = “”
     AI_TIMEOUT: int = 30
-    # 流式调用的“建连超时”：仅覆盖建立连接/拿到首个响应对象，通常几百毫秒内完成。
+    # 流式调用的”建连超时”：仅覆盖建立连接/拿到首个响应对象，通常几百毫秒内完成。
     AI_STREAM_CONNECT_TIMEOUT: int = 20
-    # 流式调用的“空闲超时”：已建连后，若超过该秒数没有新的 token 到达则判定流已死。
+    # 流式调用的”空闲超时”：已建连后，若超过该秒数没有新的 token 到达则判定流已死。
     # 用于避免上游中转断连后僵死（此前只保护建连、token 循环无限等待）。
     AI_STREAM_IDLE_TIMEOUT: int = 30
     AI_MAX_RETRIES: int = 3
     AI_RETRY_MIN_WAIT: int = 1
     AI_RETRY_MAX_WAIT: int = 10
-
-    # 千问 DashScope 通道（供简历解析 / 模拟面试使用）
-    # 申请：https://help.aliyun.com/zh/model-studio/first-api-call-to-qwen
-    AI_QWEN_API_KEY: str = ""
-    AI_QWEN_BASE_URL: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    AI_QWEN_MODEL: str = "qwen-plus"
 
     # 会话记忆压缩阈值：对话历史超过该条数时，对较早部分做 LLM 摘要压缩以控制 token
     AI_MEMORY_SUMMARY_THRESHOLD: int = 8
@@ -225,12 +215,6 @@ class Settings(BaseSettings):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        if self.XAI_API_KEY:
-            self.AI_API_KEY = self.XAI_API_KEY
-        if self.GROK_MODELS_BASE_URL:
-            self.AI_BASE_URL = self.GROK_MODELS_BASE_URL
-        if (self.XAI_API_KEY or self.GROK_MODELS_BASE_URL) and self.AI_MODEL == "qwen-plus":
-            self.AI_MODEL = self.GROK_MODEL
         # 在所有属性从 env 加载后设置 Celery URL
         if self.REDIS_PASSWORD:
             redis_url = (

@@ -8,31 +8,61 @@
             <img src="/site-logo.png" class="nav-logo-image" alt="智面 AI" />
             <span class="nav-logo-text">智面</span>
           </router-link>
-          <button class="nav-toggle" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="菜单">
+          <button class="nav-toggle" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen" aria-label="菜单">
             <span></span><span></span><span></span>
           </button>
           <div class="nav-links" :class="{ 'mobile-open': mobileMenuOpen }">
-            <router-link to="/experiences">面经广场</router-link>
-            <router-link to="/learning-notes">学习笔记</router-link>
-            <router-link to="/my/experiences">我的投稿</router-link>
-            <router-link to="/collections">我的收藏</router-link>
-            <router-link to="/image-studio">AI 绘图</router-link>
-            <router-link to="/media-tools">媒体工具</router-link>
-            <router-link to="/dashboard">面试记录</router-link>
-            <router-link to="/analysis">面试分析</router-link>
-            <router-link to="/resume/upload">上传简历</router-link>
-            <router-link to="/feedbacks" title="我的反馈">我的反馈</router-link>
-            <router-link to="/notifications" class="nav-bell-link" title="消息通知">
-              <span class="bell-icon"><BaseIcon name="bell" :size="16" /></span>
-              <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
-            </router-link>
-            <router-link to="/profile" class="nav-user-link">
-              <img v-if="authStore.userAvatar && !avatarError" :src="authStore.userAvatar" class="nav-avatar" alt="avatar" @error="avatarError = true" />
-              <span v-else class="nav-avatar-placeholder"><BaseIcon name="user" :size="16" /></span>
-              <span>{{ authStore.userName || '个人中心' }}</span>
-            </router-link>
-            <ThemeToggle />
-            <button class="btn-logout" @click="logout">退出</button>
+            <details class="nav-group" :class="{ active: isNavGroupActive(['/dashboard', '/resume/upload', '/interview']) }">
+              <summary>练习</summary>
+              <div class="nav-menu">
+                <router-link to="/dashboard">面试记录</router-link>
+                <router-link to="/resume/upload">上传简历</router-link>
+              </div>
+            </details>
+            <details class="nav-group" :class="{ active: isNavGroupActive(['/analysis', '/learning-notes', '/flashcards', '/mistakes']) }">
+              <summary>复盘</summary>
+              <div class="nav-menu">
+                <router-link to="/analysis">面试分析</router-link>
+                <router-link to="/learning-notes">学习笔记</router-link>
+                <router-link to="/flashcards">闪卡复习</router-link>
+                <router-link to="/mistakes">错题本</router-link>
+              </div>
+            </details>
+            <details class="nav-group" :class="{ active: isNavGroupActive(['/experiences', '/my/experiences', '/collections']) }">
+              <summary>社区</summary>
+              <div class="nav-menu">
+                <router-link to="/experiences">面经广场</router-link>
+                <router-link to="/my/experiences">我的投稿</router-link>
+                <router-link to="/collections">我的收藏</router-link>
+              </div>
+            </details>
+            <details class="nav-group" :class="{ active: isNavGroupActive(['/image-studio', '/media-tools']) }">
+              <summary>工具</summary>
+              <div class="nav-menu">
+                <router-link to="/image-studio">AI 绘图</router-link>
+                <router-link to="/media-tools">媒体工具</router-link>
+              </div>
+            </details>
+            <div class="nav-utilities">
+              <router-link to="/notifications" class="nav-bell-link" :aria-label="unreadCount ? `消息通知，${unreadCount} 条未读` : '消息通知'" title="消息通知">
+                <span class="bell-icon"><BaseIcon name="bell" :size="16" /></span>
+                <span class="utility-label">消息</span>
+                <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+              </router-link>
+              <ThemeToggle />
+              <details class="nav-account">
+                <summary>
+                  <img v-if="authStore.userAvatar && !avatarError" :src="authStore.userAvatar" class="nav-avatar" alt="" @error="avatarError = true" />
+                  <span v-else class="nav-avatar-placeholder"><BaseIcon name="user" :size="16" /></span>
+                  <span class="account-name">{{ authStore.userName || '个人中心' }}</span>
+                </summary>
+                <div class="nav-menu account-menu">
+                  <router-link to="/profile">个人资料</router-link>
+                  <router-link to="/feedbacks">我的反馈</router-link>
+                  <button class="btn-logout" @click="logout">退出登录</button>
+                </div>
+              </details>
+            </div>
           </div>
         </div>
       </nav>
@@ -42,7 +72,7 @@
             <img src="/site-logo.png" class="nav-logo-image" alt="智面 AI" />
             <span class="nav-logo-text">智面</span>
           </router-link>
-          <button class="nav-toggle" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="菜单">
+          <button class="nav-toggle" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen" aria-label="菜单">
             <span></span><span></span><span></span>
           </button>
           <div class="nav-links" :class="{ 'mobile-open': mobileMenuOpen }">
@@ -113,6 +143,10 @@ watch(() => route.path, () => {
 useTheme()
 
 const showBugReport = computed(() => !route.path.startsWith('/interview/'))
+
+function isNavGroupActive(paths) {
+  return paths.some(path => route.path === path || route.path.startsWith(`${path}/`))
+}
 
 async function fetchUnreadCount() {
   if (!authStore.token) return
@@ -210,12 +244,96 @@ async function logout() {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1vw, 16px);
+  gap: clamp(4px, 0.7vw, 12px);
   flex: 1 1 auto;
   min-width: 0;
   font-size: 14px;
   flex-wrap: nowrap;
   justify-content: flex-end;
+}
+
+.nav-group,
+.nav-account {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.nav-group summary,
+.nav-account summary {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.nav-group summary::-webkit-details-marker,
+.nav-account summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-group summary::after,
+.nav-account summary::after {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.18s ease;
+}
+
+.nav-group[open] summary::after,
+.nav-account[open] summary::after {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+.nav-group summary:hover,
+.nav-group.active summary,
+.nav-account summary:hover {
+  color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+
+.nav-menu {
+  position: absolute;
+  z-index: 120;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 176px;
+  padding: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.nav-menu a {
+  display: block;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.nav-menu a:hover,
+.nav-menu a.router-link-active {
+  color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+
+.nav-utilities {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 0.6vw, 10px);
+  flex: 0 0 auto;
 }
 
 .nav-links a {
@@ -267,6 +385,11 @@ async function logout() {
   font-size: 14px;
 }
 
+.nav-account summary { gap: 6px; padding-inline: 7px; }
+.account-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.account-menu { right: 0; left: auto; min-width: 150px; }
+.account-menu .btn-logout { width: 100%; margin-top: 3px; text-align: left; }
+
 .guest-banner {
   background: var(--bg-surface);
   color: var(--text-secondary);
@@ -286,8 +409,14 @@ async function logout() {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
   text-decoration: none;
 }
+.nav-bell-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+.utility-label { font-size: 12px; }
 
 .bell-icon {
   font-size: 18px;
@@ -322,7 +451,7 @@ async function logout() {
   border: 1px solid var(--border-default);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-logout:hover {
@@ -384,10 +513,25 @@ async function logout() {
     pointer-events: none;
   }
   .nav-links.mobile-open {
-    max-height: 520px;
+    max-height: calc(100vh - 72px);
     padding: 10px 14px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     pointer-events: auto;
   }
+  .nav-group,
+  .nav-account { width: 100%; }
+  .nav-group summary,
+  .nav-account summary { min-height: 42px; width: 100%; padding-inline: 8px; border-bottom: 1px solid var(--border-default); border-radius: 0; }
+  .nav-menu,
+  .account-menu { position: static; min-width: 0; padding: 2px 0 6px 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .nav-menu a { padding: 9px 10px; }
+  .nav-utilities { flex-direction: column; align-items: stretch; gap: 0; }
+  .nav-utilities > .nav-bell-link,
+  .nav-utilities > .theme-toggle { min-height: 42px; width: 100%; padding: 9px 8px; border-bottom: 1px solid var(--border-default); }
+  .nav-utilities > .theme-toggle { justify-content: flex-start; }
+  .nav-utilities .nav-account summary { border-bottom: 0; }
+  .account-menu .btn-logout { width: 100%; padding: 9px 10px; }
   .nav-links a,
   .nav-links .btn-logout {
     padding: 10px 4px;

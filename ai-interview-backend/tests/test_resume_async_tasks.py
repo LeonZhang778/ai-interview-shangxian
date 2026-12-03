@@ -1,8 +1,10 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
 from docx import Document
 
+from app.exceptions.http_exceptions import ValidationError
 from app.models.resume import Resume
 from app.services.client import resume_service as resume_module
 from app.services.client.resume_service import ResumeService
@@ -51,6 +53,25 @@ def test_upload_and_parse_creates_resume_and_enqueues_task(tmp_path, monkeypatch
     assert calls == [(42, 7)]
     assert db.resume.file_name == "resume.pdf"
     assert db.resume.file_url.endswith(".pdf")
+
+
+def test_upload_rejects_mismatched_content_before_saving(tmp_path, monkeypatch):
+    monkeypatch.setattr(resume_module, "UPLOAD_DIR", str(tmp_path))
+    db = FakeDb()
+
+    with pytest.raises(ValidationError, match="PDF 格式"):
+        asyncio.run(
+            ResumeService.upload_and_parse(
+                db=db,
+                user_id=7,
+                file_content=b"not a PDF",
+                file_name="resume.pdf",
+                target_position="后端开发",
+            )
+        )
+
+    assert db.commits == 0
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_extract_docx_text_reads_paragraphs(tmp_path):

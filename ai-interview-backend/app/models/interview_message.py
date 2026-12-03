@@ -16,7 +16,7 @@ class InterviewMessage(BaseModel):
     feedback = Column(Text, nullable=True)
     score_details = Column(JSONB, nullable=True)
 
-    # 每场面试的每一题同一角色只允许一条记录。
+     # 每场面试的每一题同一角色只允许一条记录。
     # 幂等此前只靠应用层「先查后写」，并发下两个请求可能同时查不到，于是同题被写两次、
     # current_question_index 被推进两次 —— 用户会莫名少答一题。这里把它变成数据库不变量。
     # question_index 可空（历史数据），Postgres 视 NULL 互不相等，不会误伤。

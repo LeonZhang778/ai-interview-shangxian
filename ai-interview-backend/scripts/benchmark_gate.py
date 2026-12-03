@@ -188,8 +188,8 @@ async def benchmark_graph_orchestration(rounds: int) -> dict:
     original = (
         graph_module.load_context_node,
         graph_module.evaluate_node,
-        graph_module.generate_next_node,
-        graph_module.save_results_node,
+        graph_module.determine_next_step_node,
+        graph_module.persist_interview_turn_node,
     )
 
     async def fake_load(state, runtime=None):
@@ -209,10 +209,10 @@ async def benchmark_graph_orchestration(rounds: int) -> dict:
             "evaluation": {"score": 8.0},
         }
 
-    async def fake_generate_next(state, runtime=None):
+    async def fake_determine_next_step(state, runtime=None):
         return {"is_finished": True, "next_question": None, "overall_score": 8.0}
 
-    async def fake_save(state, runtime=None):
+    async def fake_persist_interview_turn(state, runtime=None):
         return {
             "result": {
                 "score": state["score"],
@@ -225,8 +225,8 @@ async def benchmark_graph_orchestration(rounds: int) -> dict:
 
     graph_module.load_context_node = fake_load
     graph_module.evaluate_node = fake_evaluate
-    graph_module.generate_next_node = fake_generate_next
-    graph_module.save_results_node = fake_save
+    graph_module.determine_next_step_node = fake_determine_next_step
+    graph_module.persist_interview_turn_node = fake_persist_interview_turn
     try:
         graph = graph_module.build_interview_graph(checkpointer=InMemorySaver())
         timings = []
@@ -245,8 +245,8 @@ async def benchmark_graph_orchestration(rounds: int) -> dict:
         (
             graph_module.load_context_node,
             graph_module.evaluate_node,
-            graph_module.generate_next_node,
-            graph_module.save_results_node,
+            graph_module.determine_next_step_node,
+            graph_module.persist_interview_turn_node,
         ) = original
 
     return {
@@ -254,8 +254,8 @@ async def benchmark_graph_orchestration(rounds: int) -> dict:
         "nodes": [
             "load_context",
             "evaluate",
-            "generate_next",
-            "save_results",
+            "determine_next_step",
+            "persist_interview_turn",
         ],
         "scope": "LangGraph orchestration with deterministic node stubs",
     }

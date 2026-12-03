@@ -28,7 +28,7 @@ except ModuleNotFoundError:
 from sqlalchemy.exc import IntegrityError, MultipleResultsFound
 from sqlalchemy.sql.elements import BindParameter
 
-from app.graphs.nodes.interview_nodes import evaluate_node, save_results_node
+from app.graphs.nodes.interview_nodes import evaluate_node, persist_interview_turn_node
 from app.models.interview import Interview
 from app.models.interview_message import InterviewMessage
 from app.services.client.ai_service import AIService
@@ -247,7 +247,7 @@ def _stub_notification(monkeypatch, calls=None):
 
 
 def _stub_post_commit_side_effects(monkeypatch):
-    """把 save_results_node 提交后的两个副作用替换成空操作。
+    """把 persist_interview_turn_node 提交后的两个副作用替换成空操作。
 
     注：学习笔记草稿与薄弱点统计已随报告一起搬到后台任务（见
     interview_report_service），因此不再需要在这里 stub；报告投递本身必须 stub，
@@ -262,7 +262,7 @@ def _stub_post_commit_side_effects(monkeypatch):
     monkeypatch.setattr(report_module.interview_report_service, "dispatch", _noop)
 
 
-def test_save_results_finishes_without_generating_report_inline(monkeypatch):
+def test_persist_interview_turn_finishes_without_generating_report_inline(monkeypatch):
     """最后一题只落「completed + report_status=pending」，报告不在请求内生成。
 
     回归：报告生成原先与评分写入挤在同一个事务里，于是 SSE 的 done 事件必须等
@@ -314,7 +314,7 @@ def test_save_results_finishes_without_generating_report_inline(monkeypatch):
     ]
     db = _FakeDb(interview, prior_messages)
 
-    result = asyncio.run(save_results_node({
+    result = asyncio.run(persist_interview_turn_node({
         "db": db,
         "interview_id": 1,
         "user_id": 10,
@@ -342,7 +342,7 @@ def test_save_results_finishes_without_generating_report_inline(monkeypatch):
     assert dispatched == [1]
 
 
-def test_save_results_duplicate_answer_does_not_advance_again():
+def test_persist_interview_turn_duplicate_answer_does_not_advance_again():
     interview = Interview(
         id=1,
         user_id=10,
@@ -364,7 +364,7 @@ def test_save_results_duplicate_answer_does_not_advance_again():
     )
     db = _FakeDb(interview, [existing_answer])
 
-    result = asyncio.run(save_results_node({
+    result = asyncio.run(persist_interview_turn_node({
         "db": db,
         "interview_id": 1,
         "user_id": 10,
@@ -391,7 +391,7 @@ def test_save_results_duplicate_answer_does_not_advance_again():
 def _stub_report_generation(monkeypatch):
     """替换真实的报告生成调用（防御性护栏）。
 
-    报告生成已搬到后台任务，save_results_node 本身不再调用它 —— 本用例通过
+    报告生成已搬到后台任务，persist_interview_turn_node 本身不再调用它 —— 本用例通过
     _stub_post_commit_side_effects 把「报告投递」也 stub 了，所以正常情况下压根走不到这里。
     保留它是为了防止将来有人改坏投递路径后，用例意外发起真实 LLM 请求：
     测试环境连不上，框架会重试并把整条用例拖到 20 秒以上，让纯逻辑用例变成依赖网络的慢用例。
@@ -476,14 +476,14 @@ def _conflict_interview_and_rows():
     return interview, prior, late
 
 
-def test_save_results_unique_violation_returns_idempotent_result(monkeypatch):
+def test_persist_interview_turn_unique_violation_returns_idempotent_result(monkeypatch):
     """唯一约束拦下并发重复提交时，必须回滚并按幂等返回，而不是把 500 抛给前端。"""
     _stub_post_commit_side_effects(monkeypatch)
     _stub_report_generation(monkeypatch)
     interview, prior, late = _conflict_interview_and_rows()
     db = _ConflictDb(interview, prior, late_row=late)
 
-    result = asyncio.run(save_results_node(_finished_state(db, interview)))
+    result = asyncio.run(persist_interview_turn_node(_finished_state(db, interview)))
 
     assert db.rollbacks == 1
     assert result["result"]["idempotent"] is True
@@ -494,7 +494,7 @@ def test_save_results_unique_violation_returns_idempotent_result(monkeypatch):
     assert result["overall_score"] == 0.0
 
 
-def test_save_results_unique_violation_without_existing_row_reraises(monkeypatch):
+def test_persist_interview_turn_unique_violation_without_existing_row_reraises(monkeypatch):
     """冲突后却查不到记录（例如约束来自别处）时，必须把异常抛出去，不能伪造成功。"""
     _stub_post_commit_side_effects(monkeypatch)
     _stub_report_generation(monkeypatch)
@@ -502,7 +502,7 @@ def test_save_results_unique_violation_without_existing_row_reraises(monkeypatch
     db = _ConflictDb(interview, prior, late_row=None)
 
     try:
-        asyncio.run(save_results_node(_finished_state(db, interview)))
+        asyncio.run(persist_interview_turn_node(_finished_state(db, interview)))
     except IntegrityError:
         pass
     else:

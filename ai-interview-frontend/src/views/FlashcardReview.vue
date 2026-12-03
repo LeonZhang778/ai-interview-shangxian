@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="flashcard-page">
     <div class="page-header">
       <button type="button" class="back-btn" @click="router.push('/learning-notes')">返回笔记</button>
@@ -83,7 +82,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getDueCards, getFlashcardStats, reviewCard } from '../api/learningNote'

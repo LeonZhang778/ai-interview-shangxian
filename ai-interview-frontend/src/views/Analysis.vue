@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="analysis-page">
     <div class="page-header">
       <h1>面试分析</h1>
@@ -127,7 +126,6 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, onUnmounted, watch } from 'vue'
 import { getAnalysis } from '../api/interview'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { useTheme } from '../composables/useTheme'

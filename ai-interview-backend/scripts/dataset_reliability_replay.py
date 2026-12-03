@@ -13,7 +13,7 @@
     .venv/Scripts/python.exe scripts/dataset_reliability_replay.py --report
 
 覆盖 interruption_cases（恢复率）与 duplicate_cases（幂等并发），直调生产链路：
-InterviewService.submit_answer_stream → LangGraph 四节点 → save_results 唯一约束。
+InterviewService.submit_answer_stream → LangGraph 四节点 → persist_interview_turn 唯一约束。
 stub 模型层：evaluate_answer_stream 恒计数并抛超时（评分走三级容错，确定性），
 通知与报告投递恒 stub。
 
@@ -65,7 +65,7 @@ LIMITS = [
 
 
 class SimulatedWorkerDeath(BaseException):
-    """模拟 worker 进程死亡：BaseException 可穿透 evaluate/save_results 的 except Exception。"""
+    """模拟 worker 进程死亡：BaseException 可穿透 evaluate/persist_interview_turn 的 except Exception。"""
 
 
 MODEL_CALLS = {"n": 0}
@@ -230,22 +230,22 @@ async def count_candidate_rows(db, interview_id: int, question_index: int) -> in
 DEATH_FAULTS = {"worker_restart", "redis_unavailable", "client_disconnect_reconnect",
                 "checkpoint_missing", "checkpoint_expired", "history_empty", "task_id_missing",
                 "double_resume"}
-COMMIT_FAULTS = {"db_commit_fail", "save_results_partial_commit"}
+COMMIT_FAULTS = {"db_commit_fail", "persist_interview_turn_partial_commit"}
 
 
 async def run_recovery_replay(session_factory, records: list) -> list[dict]:
     import app.graphs.interview_graph as ig
     from app.graphs.checkpoint import redis_checkpoint_manager
     from app.graphs.nodes.interview_nodes import (
-        evaluate_node, generate_next_node, load_context_node, save_results_node,
+        evaluate_node, determine_next_step_node, load_context_node, persist_interview_turn_node,
     )
 
     fault = FaultState()
     saver = await redis_checkpoint_manager.start()
     ig.load_context_node = make_node(load_context_node, "load_context", fault, records)
     ig.evaluate_node = make_node(evaluate_node, "evaluate", fault, records)
-    ig.generate_next_node = make_node(generate_next_node, "generate_next", fault, records)
-    ig.save_results_node = make_node(save_results_node, "save_results", fault, records)
+    ig.determine_next_step_node = make_node(determine_next_step_node, "determine_next_step", fault, records)
+    ig.persist_interview_turn_node = make_node(persist_interview_turn_node, "persist_interview_turn", fault, records)
     ig.interview_graph = ig.build_interview_graph(checkpointer=saver)
 
     rows, _ = _load_jsonl(DATASETS / "interview_workflow" / "interruption_cases.jsonl")

@@ -328,7 +328,7 @@ def gen_assessment_pairs(resume_rows: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- 域 2：面试流程
 
-NODES = ["load_context", "evaluate", "generate_next", "save_results"]
+NODES = ["load_context", "evaluate", "determine_next_step", "persist_interview_turn"]
 ROLES = ["后端开发", "AI 应用开发", "前端开发", "测试开发", "算法工程"]
 QUESTION_BANK = {
     "后端开发": ["请介绍一下你最有挑战的后端项目。", "数据库慢查询怎么排查？", "接口幂等如何保证？", "说说你对事务隔离级别的理解。"],
@@ -416,10 +416,10 @@ def gen_interruptions() -> list[dict]:
                 n += 1
                 if fault == "model_timeout":
                     mode, terminal, reexec = "absorbed", "completed_with_fallback", []
-                elif node == "save_results" and fault in (
+                elif node == "persist_interview_turn" and fault in (
                     "worker_restart", "redis_unavailable", "client_disconnect_reconnect",
                 ) and n % 2 == 0:
-                    # save_results 的 after_node 死亡 = 已提交后才崩：重试被服务层预检幂等短路，
+                    # persist_interview_turn 的 after_node 死亡 = 已提交后才崩：重试被服务层预检幂等短路，
                     # 不重跑节点（与 resume_when_completed 同语义，2026-11-05 回放实测）
                     mode, terminal, reexec = "full_rerun", "idempotent_rerun", []
                 else:
@@ -454,7 +454,7 @@ def gen_interruptions() -> list[dict]:
         "double_resume": ("full_rerun", "idempotent_rerun", list(NODES)),
         "question_index_overflow": ("full_rerun", "controlled_error", list(NODES)),
         "field_missing": ("full_rerun", "controlled_error", list(NODES)),
-        "save_results_partial_commit": ("full_rerun", "recovered_completed", list(NODES)),
+        "persist_interview_turn_partial_commit": ("full_rerun", "recovered_completed", list(NODES)),
         "message_dedup_conflict": ("full_rerun", "idempotent_rerun", list(NODES)),
         "checkpoint_version_incompatible": ("deferred", "deferred", []),
         "corrupt_checkpoint_json": ("deferred", "deferred", []),

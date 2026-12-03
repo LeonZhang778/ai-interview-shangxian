@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="note-edit-page">
     <div class="page-header">
       <button class="back-btn" @click="goBack"><BaseIcon name="chevron-left" :size="16" /> 返回</button>
@@ -220,7 +219,6 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import { Editor } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'

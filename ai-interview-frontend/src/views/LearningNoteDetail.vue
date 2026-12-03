@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="note-detail-page">
     <div v-if="loading" class="loading-state">加载中...</div>
 
@@ -225,7 +224,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import { Viewer } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'

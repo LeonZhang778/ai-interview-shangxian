@@ -19,5 +19,6 @@ from .media_tool import MediaEvent, MediaFile, MediaTask
 from .note_interaction import PublicNoteCollection, PublicNoteComment, PublicNoteLike
 from .flashcard import Flashcard
 from .weakness_stat import WeaknessStat
+from .ai_provider import AIProvider
 
-__all__ = ["User", "Token", "Admin", "WaitingList", "Resume", "Interview", "InterviewMessage", "Experience", "ExperienceTag", "UserCollection", "UserLike", "ExperienceComment", "CollectionGroup", "LearningNote", "Notebook", "ImageTask", "Announcement", "SystemSetting", "Feedback", "AuditLog", "PageView", "Notification", "MediaFile", "MediaTask", "MediaEvent", "PublicNoteLike", "PublicNoteCollection", "PublicNoteComment", "Flashcard", "WeaknessStat"]
+__all__ = ["User", "Token", "Admin", "WaitingList", "Resume", "Interview", "InterviewMessage", "Experience", "ExperienceTag", "UserCollection", "UserLike", "ExperienceComment", "CollectionGroup", "LearningNote", "Notebook", "ImageTask", "Announcement", "SystemSetting", "Feedback", "AuditLog", "PageView", "Notification", "MediaFile", "MediaTask", "MediaEvent", "PublicNoteLike", "PublicNoteCollection", "PublicNoteComment", "Flashcard", "WeaknessStat", "AIProvider"]

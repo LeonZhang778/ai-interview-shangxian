@@ -15,10 +15,10 @@ class RedisClient:
         redis_params = {
             "host": settings.REDIS_HOST,
             "port": settings.REDIS_PORT,
-            "decode_responses": True
+            "decode_responses": True  #自动把接口返回的字节流 (bytes) 解码成字符串 (str)
         }
 
-        # 只有当密码不为空时才添加密码参数
+        # 只有当密码不为空时才  添加密码参数
         if hasattr(settings, "REDIS_PASSWORD") and settings.REDIS_PASSWORD:
             redis_params["password"] = settings.REDIS_PASSWORD
 

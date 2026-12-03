@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="learning-notes-page">
     <div class="page-header">
       <h1>学习笔记</h1>
@@ -299,7 +298,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import StarryBackground from '../components/StarryBackground.vue'
 import NotebookTreeNode from '../components/NotebookTreeNode.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'

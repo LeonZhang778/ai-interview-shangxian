@@ -146,3 +146,16 @@ INTERVIEW-COACH.md
 简历-后端岗位版-优化版-残片.md
 简历-智面项目-零占位符可投递版.md
 简历-AI应用开发版.md
+
+
+/记录/
+
+# Claude Code 项目配置
+.claude/
+
+# 本地预览文件
+design-preview.html
+index.html
+
+# 个人学习笔记
+面试学习笔记/

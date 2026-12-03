@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="announcements-page">
     <div class="container">
       <div class="page-header">
@@ -46,7 +45,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { getAnnouncements } from '../api/announcement'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { stripMarkdown } from '../utils/text'

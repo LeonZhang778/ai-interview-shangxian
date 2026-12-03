@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="my-experiences-page">
     <div class="page-header">
       <h1>我的投稿</h1>
@@ -50,7 +49,6 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getMyExperiences } from '../api/experience'

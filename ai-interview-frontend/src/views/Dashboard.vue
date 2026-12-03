@@ -1,74 +1,94 @@
 <template>
-  <StarryBackground />
-  <div class="container">
-    <div class="page-header">
-      <h1><BaseIcon name="clipboard" :size="22" /> 面试记录</h1>
-      <router-link to="/resume/upload" class="btn-primary" style="display:inline-block;padding:10px 24px;color:white;border-radius:8px">
-        + 开始新面试
-      </router-link>
-    </div>
+  <div class="dashboard">
+    <div class="dash-inner">
 
-    <div v-if="authStore.isGuest" class="guest-hint" style="background:var(--bg-hover);border:1px solid var(--border-default);border-radius: 8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:var(--accent-purple)">
-      游客模式下数据临时保存，<router-link to="/register" style="color:var(--accent-primary);font-weight:600">注册账号</router-link>后永久保留
-    </div>
+      <!-- 页头 -->
+      <header class="dash-header">
+        <div>
+          <h1 class="dash-title">面试记录</h1>
+          <p class="dash-sub" v-if="!loading">共 {{ interviews.length }} 条</p>
+        </div>
+        <router-link to="/resume/upload" class="btn-new">开始新面试</router-link>
+      </header>
 
-    <!-- 快捷入口 -->
-    <div class="quick-entries">
-      <router-link to="/learning-notes" class="quick-entry-card">
-        <span class="entry-icon"><BaseIcon name="notebook" :size="20" /></span>
-        <div class="entry-info">
-          <span class="entry-title">学习笔记</span>
-          <span class="entry-desc">查看广场 / 创建笔记</span>
-        </div>
-      </router-link>
-      <router-link to="/collections" class="quick-entry-card">
-        <span class="entry-icon"><BaseIcon name="star" :size="20" /></span>
-        <div class="entry-info">
-          <span class="entry-title">我的收藏</span>
-          <span class="entry-desc">整理收藏的面经</span>
-        </div>
-      </router-link>
-      <router-link to="/experiences" class="quick-entry-card">
-        <span class="entry-icon"><BaseIcon name="newspaper" :size="20" /></span>
-        <div class="entry-info">
-          <span class="entry-title">面经广场</span>
-          <span class="entry-desc">浏览真实面经</span>
-        </div>
-      </router-link>
-    </div>
-
-    <div v-if="loading" class="loading">加载中...</div>
-
-    <div v-else-if="interviews.length === 0" class="empty card">
-      <EmptyIllustration type="clipboard" :size="96" style="margin: 0 auto 12px" />
-      <p>还没有面试记录</p>
-      <p style="color:var(--text-muted);font-size:14px;margin-top:8px">上传简历开始你的第一次 AI 模拟面试</p>
-    </div>
-
-    <div v-else class="interview-list">
-      <div v-for="item in interviews" :key="item.interview_id" class="card interview-item">
-        <div class="item-header">
-          <span class="position">{{ item.target_position }}</span>
-          <span :class="['status', item.status]">{{ item.status === 'completed' ? '已完成' : '进行中' }}</span>
-        </div>
-        <div class="item-meta">
-          <span>难度：{{ difficultyMap[item.difficulty] || item.difficulty }}</span>
-          <span>题数：{{ item.total_questions }}</span>
-          <span v-if="item.overall_score">得分：{{ item.overall_score }}</span>
-          <span>{{ formatDate(item.created_at) }}</span>
-        </div>
-        <div class="item-actions">
-          <router-link v-if="item.status === 'in_progress'" :to="`/interview/${item.interview_id}`" class="btn-primary" style="padding:6px 16px;font-size:13px;color:white;display:inline-block;border-radius:6px">
-            继续面试
-          </router-link>
-          <router-link v-else :to="`/interview/${item.interview_id}/report`" class="btn-secondary" style="padding:6px 16px;font-size:13px;display:inline-block;border-radius:6px">
-            查看报告
-          </router-link>
-          <button class="btn-danger" style="padding:6px 16px;font-size:13px;border-radius:6px" @click="handleDelete(item.interview_id)">
-            删除
-          </button>
-        </div>
+      <!-- 游客提示 -->
+      <div v-if="authStore.isGuest" class="guest-hint">
+        游客模式数据临时保存，
+        <router-link to="/register">注册账号</router-link>后永久保留
       </div>
+
+      <!-- 快捷入口 -->
+      <nav class="quick-nav" aria-label="快捷入口">
+        <router-link to="/learning-notes" class="quick-item">
+          <span class="quick-icon"><BaseIcon name="notebook" :size="18" /></span>
+          <span class="quick-label">学习笔记</span>
+        </router-link>
+        <router-link to="/collections" class="quick-item">
+          <span class="quick-icon"><BaseIcon name="star" :size="18" /></span>
+          <span class="quick-label">我的收藏</span>
+        </router-link>
+        <router-link to="/experiences" class="quick-item">
+          <span class="quick-icon"><BaseIcon name="newspaper" :size="18" /></span>
+          <span class="quick-label">面经广场</span>
+        </router-link>
+        <router-link to="/analysis" class="quick-item">
+          <span class="quick-icon"><BaseIcon name="chart" :size="18" /></span>
+          <span class="quick-label">面试分析</span>
+        </router-link>
+      </nav>
+
+      <!-- 加载 -->
+      <div v-if="loading" class="state-loading">
+        <span>加载中…</span>
+      </div>
+
+      <!-- 空状态 -->
+      <div v-else-if="interviews.length === 0" class="state-empty">
+        <EmptyIllustration type="clipboard" :size="80" />
+        <p class="empty-title">还没有面试记录</p>
+        <p class="empty-sub">上传简历，开始第一次 AI 模拟面试</p>
+        <router-link to="/resume/upload" class="btn-new">开始第一次面试</router-link>
+      </div>
+
+      <!-- 面试列表 -->
+      <div v-else class="interview-list">
+        <article
+          v-for="item in interviews"
+          :key="item.interview_id"
+          class="interview-card"
+        >
+          <div class="card-left">
+            <div class="card-top">
+              <span class="card-position">{{ item.target_position }}</span>
+              <span :class="['card-status', item.status]">
+                {{ item.status === 'completed' ? '已完成' : '进行中' }}
+              </span>
+            </div>
+            <div class="card-meta">
+              <span>{{ difficultyMap[item.difficulty] || item.difficulty }}</span>
+              <span>{{ item.total_questions }} 题</span>
+              <span v-if="item.overall_score" class="card-score">{{ item.overall_score }} 分</span>
+              <span>{{ formatDate(item.created_at) }}</span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <router-link
+              v-if="item.status === 'in_progress'"
+              :to="`/interview/${item.interview_id}`"
+              class="btn-action btn-action--primary"
+            >继续</router-link>
+            <router-link
+              v-else
+              :to="`/interview/${item.interview_id}/report`"
+              class="btn-action"
+            >报告</router-link>
+            <button class="btn-action btn-action--danger" @click="handleDelete(item.interview_id)">
+              删除
+            </button>
+          </div>
+        </article>
+      </div>
+
     </div>
   </div>
 </template>
@@ -77,19 +97,20 @@
 import { ref, onMounted } from 'vue'
 import { getInterviews, deleteInterview } from '../api/interview'
 import { useAuthStore } from '../stores/auth'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 
 const authStore = useAuthStore()
-
 const interviews = ref([])
 const loading = ref(true)
 const difficultyMap = { easy: '简单', medium: '中等', hard: '困难' }
 
 function formatDate(str) {
   if (!str) return ''
-  return new Date(str).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return new Date(str).toLocaleString('zh-CN', {
+    month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit'
+  })
 }
 
 onMounted(async () => {
@@ -104,146 +125,276 @@ onMounted(async () => {
 })
 
 async function handleDelete(interviewId) {
-  if (!confirm('确定要删除这条面试记录吗？删除后无法恢复。')) return
+  if (!confirm('确定删除这条记录？删除后无法恢复。')) return
   try {
     await deleteInterview(interviewId)
     interviews.value = interviews.value.filter(i => i.interview_id !== interviewId)
   } catch (e) {
-    alert('删除失败: ' + e.message)
+    alert('删除失败：' + e.message)
   }
 }
 </script>
 
 <style scoped>
-/* 宽屏下放宽容器：1440 视口两侧留白从 240px 收窄到 160px，列表信息密度更高 */
-.container {
-  max-width: 1120px;
-}
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 20px 0;
-}
-.page-header h1 {
-  font-family: Inter, sans-serif;
-  font-size: 22px;
-  background:var(--title-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.loading, .empty {
-  text-align: center;
-  padding: 60px 20px;
-  color: var(--text-muted);
+.dashboard {
+  min-height: 100vh;
+  background: var(--bg-base);
+  padding: 48px 20px;
 }
 
-/* 快捷入口 */
-.quick-entries {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 24px;
+.dash-inner {
+  max-width: 860px;
+  margin: 0 auto;
 }
-.quick-entry-card {
+
+/* ---- 页头 ---- */
+.dash-header {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 8px;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
+}
+
+.dash-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  font-family: Inter, sans-serif;
+  margin: 0 0 4px;
+}
+
+.dash-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.btn-new {
+  display: inline-block;
+  padding: 10px 22px;
+  background: var(--accent-primary);
+  color: var(--bg-base);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
   text-decoration: none;
-  transition: all 0.2s;
-}
-.quick-entry-card:hover {
-  border-color: rgba(128, 128, 128,0.3);
-  background: rgba(255,255,255,0.06);
-  transform: translateY(-2px);
-}
-.entry-icon {
-  font-size: 28px;
+  transition: opacity 0.15s, transform 0.15s;
+  white-space: nowrap;
   flex-shrink: 0;
 }
-.entry-info {
+.btn-new:hover { opacity: 0.85; transform: translateY(-1px); }
+
+/* ---- 游客提示 ---- */
+.guest-hint {
+  padding: 10px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  background: var(--bg-hover);
+}
+.guest-hint a { color: var(--accent-primary); font-weight: 600; }
+
+/* ---- 快捷入口 ---- */
+.quick-nav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 36px;
+  flex-wrap: wrap;
+}
+
+.quick-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.quick-item:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.quick-icon {
+  display: flex;
+  align-items: center;
+  color: var(--accent-primary);
+}
+
+.quick-label { font-weight: 500; }
+
+/* ---- 状态 ---- */
+.state-loading {
+  text-align: center;
+  padding: 80px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.state-empty {
+  text-align: center;
+  padding: 80px 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
+}
+
+.empty-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 8px 0 0;
+}
+
+.empty-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0 0 20px;
+}
+
+/* ---- 面试列表 ---- */
+.interview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.entry-title {
+
+.interview-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-default);
+  transition: background 0.15s;
+}
+
+.interview-card:last-child { border-bottom: none; }
+
+.interview-card:hover { background: var(--bg-hover); }
+
+.card-left { flex: 1; min-width: 0; }
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.card-position {
   font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
-}
-.entry-desc {
-  font-size: 12px;
-  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 640px) {
-  .quick-entries {
-    grid-template-columns: 1fr;
-  }
-}
-.interview-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.interview-item {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: all 0.2s;
-}
-.interview-item:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-1px);
-}
-.item-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.position {
+
+.card-status {
+  flex-shrink: 0;
+  font-size: 11px;
   font-weight: 600;
-  font-size: 16px;
-  color: var(--text-primary);
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
 }
-.status {
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 8px;
+
+.card-status.completed {
+  background: var(--green-bg);
+  color: var(--state-success);
 }
-.status.completed {
-  background: rgba(128, 128, 128,0.1);
-  color: var(--green);
+
+.card-status.in_progress {
+  background: var(--amber-bg);
+  color: var(--state-warning);
 }
-.status.in_progress {
-  background: rgba(128, 128, 128,0.1);
-  color: var(--amber);
-}
-.item-meta {
+
+.card-meta {
   display: flex;
-  gap: 16px;
-  font-size: 13px;
+  gap: 14px;
+  font-size: 12px;
   color: var(--text-muted);
+  flex-wrap: wrap;
 }
-.item-actions {
+
+.card-score {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.card-actions {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
-.btn-danger {
-  background: rgba(128, 128, 128,0.1);
-  color: var(--red);
-  border: 1px solid rgba(128, 128, 128,0.15);
+
+.btn-action {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  white-space: nowrap;
 }
-.btn-danger:hover {
-  background: rgba(128, 128, 128,0.2);
-  border-color: rgba(128, 128, 128,0.3);
+
+.btn-action:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.btn-action--primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--bg-base);
+}
+
+.btn-action--primary:hover {
+  opacity: 0.85;
+  background: var(--accent-primary);
+  color: var(--bg-base);
+}
+
+.btn-action--danger {
+  color: var(--state-error);
+  border-color: transparent;
+}
+
+.btn-action--danger:hover {
+  background: var(--red-bg);
+  border-color: var(--state-error);
+  color: var(--state-error);
+}
+
+/* ---- 响应式 ---- */
+@media (max-width: 600px) {
+  .dashboard { padding: 32px 16px; }
+  .interview-card { flex-direction: column; align-items: flex-start; }
+  .card-actions { width: 100%; justify-content: flex-end; }
+  .quick-nav { gap: 6px; }
 }
 </style>

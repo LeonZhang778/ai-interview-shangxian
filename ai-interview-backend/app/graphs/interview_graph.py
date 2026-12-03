@@ -2,7 +2,7 @@
 LangGraph 面试流程状态机
 
 将 submit_answer / submit_answer_stream 的逻辑统一为一个图。
-四个节点：load_context → evaluate → generate_next → save_results
+四个节点：load_context → evaluate → determine_next_step → persist_interview_turn
 
 流式模式通过 asyncio.Queue 实现：evaluate 节点内部的 LLM token
 实时推入队列，外层 generator 读取队列并 yield SSE 事件。
@@ -24,10 +24,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.graphs.nodes.interview_nodes import (
+    determine_next_step_node,
     evaluate_node,
-    generate_next_node,
     load_context_node,
-    save_results_node,
+    persist_interview_turn_node,
 )
 from app.graphs.checkpoint import redis_checkpoint_manager
 
@@ -98,7 +98,7 @@ class InterviewState(TypedDict):
     feedback: str
     skip_type: str | None
 
-    # 后续（由 generate_next 填充）
+    # 后续步骤（由 determine_next_step 填充）
     next_question: str | None
     is_finished: bool
     overall_score: float
@@ -106,7 +106,7 @@ class InterviewState(TypedDict):
     # 错误
     error: str | None
 
-    # 输出（由 save_results 填充）
+    # 输出（由 persist_interview_turn 填充）
     result: dict
 
 
@@ -140,8 +140,14 @@ def build_interview_graph(checkpointer=None):
     # 用 trace_node 包装，注入节点级可观测性
     graph.add_node("load_context", trace_node("load_context")(load_context_node))
     graph.add_node("evaluate", trace_node("evaluate")(evaluate_node))
-    graph.add_node("generate_next", trace_node("generate_next")(generate_next_node))
-    graph.add_node("save_results", trace_node("save_results")(save_results_node))
+    graph.add_node(
+        "determine_next_step",
+        trace_node("determine_next_step")(determine_next_step_node),
+    )
+    graph.add_node(
+        "persist_interview_turn",
+        trace_node("persist_interview_turn")(persist_interview_turn_node),
+    )
 
     graph.add_edge(START, "load_context")
     graph.add_edge("load_context", "evaluate")
@@ -149,12 +155,12 @@ def build_interview_graph(checkpointer=None):
         "evaluate",
         _route_after_evaluate,
         {
-            "success": "generate_next",
-            "fallback": "generate_next",
+            "success": "determine_next_step",
+            "fallback": "determine_next_step",
         },
     )
-    graph.add_edge("generate_next", "save_results")
-    graph.add_edge("save_results", END)
+    graph.add_edge("determine_next_step", "persist_interview_turn")
+    graph.add_edge("persist_interview_turn", END)
 
     # Runtime context 中只放 AsyncSession / Queue 等请求级对象，避免进入 Redis JSON。
     # Redis Checkpoint 负责跨 Worker 共享图状态；数据库幂等约束仍是最终写入保障。

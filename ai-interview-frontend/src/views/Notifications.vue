@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="notifications-page">
     <div class="page-header">
       <h1>消息通知</h1>
@@ -49,7 +48,6 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getNotifications, markRead, markAllRead, deleteNotification } from '../api/notification'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 

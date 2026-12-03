@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="detail-page">
     <div v-if="loading" class="loading-state">加载中...</div>
     <div v-else-if="!experience" class="empty-state">
@@ -194,7 +193,6 @@ import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getExperienceDetail, likeExperience, collectExperience, getInteractionStatus, getComments, createComment, deleteComment } from '../api/experience'
 import { startPractice } from '../api/interview'
 import { useAuthStore } from '../stores/auth'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import { renderExperienceContent } from '../utils/experienceContent'
 

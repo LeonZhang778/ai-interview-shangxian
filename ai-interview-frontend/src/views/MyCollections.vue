@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="my-collections-page">
     <div class="page-header">
       <h1>我的收藏</h1>
@@ -139,7 +138,6 @@
 
 <script setup>
 import { ref, onMounted, nextTick, computed } from 'vue'
-import StarryBackground from '../components/StarryBackground.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import {
   getMyCollections,

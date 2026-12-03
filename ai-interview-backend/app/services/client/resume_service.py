@@ -7,6 +7,8 @@ from sqlalchemy import select
 from app.models.resume import Resume
 from app.services.client.ai_service import AIService
 from app.services.client.document_parser import (
+    validate_document_content,
+    apply_docx_image_ocr,
     ocr_docx_images_with_vlm,
     ocr_pdf_with_vlm,
     parse_document,
@@ -37,6 +39,11 @@ class ResumeService:
         target_position: str
     ) -> Dict:
         """上传简历文件并投递异步解析任务（支持 PDF / DOCX / TXT / MD）"""
+        try:
+            validate_document_content(file_content, file_name)
+        except ValueError as exc:
+            raise ValidationError(message=str(exc)) from exc
+
         # 保存文件到本地
         display_name, storage_name = safe_uuid_filename(file_name, {"pdf", "docx", "txt", "md", "text"}, "pdf")
         user_dir = os.path.join(UPLOAD_DIR, str(user_id))
@@ -127,20 +134,18 @@ class ResumeService:
                     )
 
             if doc.source_type == "docx" and doc.image_payloads:
+                image_ocr_results = None
                 if getattr(settings, "AI_OCR_ENABLED", False) and getattr(settings, "AI_VISION_MODEL", ""):
-                    image_ocr_text = await ocr_docx_images_with_vlm(
+                    image_ocr_results = await ocr_docx_images_with_vlm(
                         doc.image_payloads,
                         settings.AI_VISION_MODEL,
                     )
-                    if image_ocr_text:
-                        doc.text = "\n\n".join(
-                            part for part in (doc.text.strip(), image_ocr_text.strip()) if part
-                        )
                 else:
                     logger.warning(
                         "[resume-parse] DOCX 包含 %s 张内嵌图片，OCR 未启用，图片文字不会进入简历解析",
                         doc.image_count,
                     )
+                doc.text = apply_docx_image_ocr(doc.text, image_ocr_results or {})
 
             resume_text = doc.text
             if not resume_text.strip() and not doc.tables:

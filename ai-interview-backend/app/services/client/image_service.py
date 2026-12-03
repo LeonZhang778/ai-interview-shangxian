@@ -9,7 +9,6 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
-from app.core.config import settings
 from app.models.image_task import ImageTask
 from app.exceptions.http_exceptions import NotFoundError
 
@@ -17,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = "uploads"
 GENERATED_IMAGE_DIR = os.path.join(UPLOAD_DIR, "generated-images")
-POLLINATIONS_API_URL = "https://apihub.agnes-ai.com/v1/images/generations"
 
 
 class ImageService:
@@ -159,45 +157,44 @@ class ImageService:
         width: int = 512,
         height: int = 512,
     ) -> bytes:
-        """调用 Pollinations API 生成图片，返回图片二进制数据"""
-        api_key = settings.POLLINATIONS_API_KEY or os.getenv("POLLINATIONS_API_KEY", "")
-        if not api_key:
-            raise RuntimeError("图片生成服务未配置，请检查 POLLINATIONS_API_KEY")
+        """调用数据库配置的图片服务商生成图片，返回图片二进制数据。
 
-        payload = {
-            "model": "agnes-image-2.1-flash",
-            "prompt": prompt,
-            "size": f"{width}x{height}",
-            "return_base64": True,
-        }
+        服务商配置通过 _get_active_provider("image") 从 Redis 缓存或数据库加载，
+        支持任何 OpenAI 兼容的图片生成接口（/v1/images/generations）。
+        """
+        from app.services.client.ai_service import AIService
+
+        provider_config = await AIService._get_active_provider("image")
+        client = AIService._get_client(provider_config)
+        model = provider_config.get("selected_model") or ""
+        extra_options: dict = provider_config.get("extra_options") or {}
+
+        # 构造额外参数（extra_options 中可覆盖 negative_prompt 等供应商自定义参数）
+        extra_body: dict = {}
         if negative_prompt:
-            payload["negative_prompt"] = negative_prompt
+            extra_body["negative_prompt"] = negative_prompt
 
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                POLLINATIONS_API_URL,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
+        try:
+            response = await client.images.generate(
+                model=model,
+                prompt=prompt,
+                size=f"{width}x{height}",
+                response_format="b64_json",
+                extra_body=extra_body or None,
+                **{k: v for k, v in extra_options.items() if k not in ("negative_prompt",)},
             )
-            try:
-                response.raise_for_status()
-            except httpx.HTTPStatusError as exc:
-                detail = exc.response.text[:200] if exc.response is not None else str(exc)
-                raise RuntimeError(f"图片生成接口请求失败（HTTP {exc.response.status_code}）：{detail}") from exc
-            result = response.json()
-            data_item = result["data"][0]
-            # API 可能返回 base64 或 URL
-            if data_item.get("b64_json"):
-                return base64.b64decode(data_item["b64_json"])
-            elif data_item.get("url"):
-                img_resp = await client.get(data_item["url"])
-                img_resp.raise_for_status()
-                return img_resp.content
+            data_item = response.data[0]
+            if data_item.b64_json:
+                return base64.b64decode(data_item.b64_json)
+            elif data_item.url:
+                async with httpx.AsyncClient(timeout=60.0) as http:
+                    img_resp = await http.get(data_item.url)
+                    img_resp.raise_for_status()
+                    return img_resp.content
             else:
                 raise ValueError("API 未返回图片数据")
+        except Exception as exc:
+            raise RuntimeError(f"图片生成失败：{exc}") from exc
 
     @staticmethod
     def save_image(image_data: bytes, task_id: int) -> str:

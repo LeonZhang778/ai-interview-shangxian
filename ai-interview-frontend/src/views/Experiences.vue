@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="experiences-page">
     <!-- 顶部 Hero -->
     <div class="hero-section">
@@ -148,7 +147,6 @@ import { ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getExperiences, getFilterOptions } from '../api/experience'
-import StarryBackground from '../components/StarryBackground.vue'
 
 const router = useRouter()
 

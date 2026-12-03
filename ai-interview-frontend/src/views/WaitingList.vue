@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="auth-page">
     <div class="auth-card">
       <!-- Step 1: 填写信息 -->
@@ -63,7 +62,6 @@
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { submitWaitingList, verifyWaitingListEmail, resendWaitingListVerification } from '../api/waitingList'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 
 const route = useRoute()

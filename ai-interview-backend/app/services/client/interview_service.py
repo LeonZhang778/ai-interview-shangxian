@@ -234,9 +234,9 @@ class InterviewService:
         if lock_token is None:
             raise ValidationError(message="本题评估仍在进行中，请稍候再试")
 
-        # thread_id 沿用「面试ID:题号」，用于 Redis Checkpoint 的跨 Worker 状态隔离；
-        # 幂等仍由入口校验与 save_results_node 的数据库唯一约束共同保证。
-        thread_id = f"iv:{interview_id}:{question_index}"
+        # v2 隔离新节点名称与旧 Redis Checkpoint，避免恢复到已重命名的节点 ID。
+        # 同题幂等仍由入口校验与 persist_interview_turn_node 的数据库唯一约束共同保证。
+        thread_id = f"iv:v2:{interview_id}:{question_index}"
         lock_lost = asyncio.Event()
         owner_task = asyncio.current_task()
         lock_heartbeat = asyncio.create_task(
@@ -263,7 +263,7 @@ class InterviewService:
                 "experience_id": None,
                 "scoring_rubric": {},
                 "question_metadata": {},
-                # 以下字段由 evaluate / generate_next 节点填充
+                # 以下字段由 evaluate / determine_next_step 节点填充
                 "evaluation": {},
                 "score": 0.0,
                 "feedback": "",
@@ -333,8 +333,8 @@ class InterviewService:
             yield f"data: {json.dumps({'type': 'error', 'content': '本题评估仍在进行中，请稍候再试'}, ensure_ascii=False)}\n\n"
             return
 
-        # thread_id 同上，使用 Redis Checkpoint 在多 Worker 间共享。
-        thread_id = f"iv:{interview_id}:{question_index}"
+        # 与非流式入口使用同一版本空间，隔离旧 Redis Checkpoint。
+        thread_id = f"iv:v2:{interview_id}:{question_index}"
         lock_lost = asyncio.Event()
         owner_task = asyncio.current_task()
         lock_heartbeat = asyncio.create_task(

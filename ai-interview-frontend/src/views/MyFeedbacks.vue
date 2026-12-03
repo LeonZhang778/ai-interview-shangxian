@@ -1,5 +1,4 @@
 <template>
-  <StarryBackground />
   <div class="container">
     <div class="my-feedbacks-page">
       <div class="page-header">
@@ -39,7 +38,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import api from '../api/request'
-import StarryBackground from '../components/StarryBackground.vue'
 import BaseIcon from '../components/BaseIcon.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 

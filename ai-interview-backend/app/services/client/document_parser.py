@@ -17,11 +17,21 @@
 import hashlib
 import io
 import logging
+import math
 import os
 import re
+import zipfile
+from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 MAX_DOCX_IMAGE_PIXELS = 20_000_000
+MAX_DOCX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
+MAX_DOCX_ARCHIVE_ENTRIES = 5_000
+MAX_DOCUMENT_UPLOAD_BYTES = 30 * 1024 * 1024
+MAX_PDF_PAGES = 100
+PDF_RENDER_DPI = 150
+MAX_PDF_RENDER_PIXELS = 20_000_000
+MIN_TEXT_QUALITY_RATIO = 0.5
 
 # ---- 阈值常量（集中配置，便于调参）----
 COLUMN_GAP_RATIO = 0.16        # 横向连续空白带宽度 > 页面宽度 16% 视为分栏分隔
@@ -33,6 +43,66 @@ SECTION_KEYWORDS = (
     "自我", "评价", "社团", "校园", "研究", "竞赛", "语言", "兴趣", "求职",
     "意向", "获奖", "社会", "实践",
 )
+
+
+def validate_document_content(file_content: bytes, file_name: str) -> None:
+    """校验上传文档的文件签名，并检查压缩包元数据是否在限制范围内。"""
+    ext = os.path.splitext(file_name)[1].lower()
+    if ext not in (".pdf", ".docx", ".txt", ".md", ".text"):
+        raise ValueError(f"不支持的文件类型：{ext}")
+    if not file_content:
+        raise ValueError("简历文件不能为空")
+    if len(file_content) > MAX_DOCUMENT_UPLOAD_BYTES:
+        raise ValueError("文件大小不能超过 30MB")
+
+    if ext == ".pdf":
+        if b"%PDF-" not in file_content[:1024]:
+            raise ValueError("文件内容与 PDF 格式不匹配")
+        return
+
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(file_content)) as archive:
+                entries = archive.infolist()
+                if len(entries) > MAX_DOCX_ARCHIVE_ENTRIES:
+                    raise ValueError("DOCX 文件包含过多压缩条目")
+                if sum(entry.file_size for entry in entries) > MAX_DOCX_UNCOMPRESSED_BYTES:
+                    raise ValueError("DOCX 解压后的内容不能超过 100MB")
+                names = {entry.filename for entry in entries}
+        except zipfile.BadZipFile as exc:
+            raise ValueError("文件内容与 DOCX 格式不匹配") from exc
+
+        if "[Content_Types].xml" not in names or "word/document.xml" not in names:
+            raise ValueError("文件内容与 DOCX 格式不匹配")
+        return
+
+    if b"%PDF-" in file_content[:1024]:
+        raise ValueError("文件内容是 PDF，请使用 .pdf 扩展名")
+    if zipfile.is_zipfile(io.BytesIO(file_content)):
+        try:
+            with zipfile.ZipFile(io.BytesIO(file_content)) as archive:
+                names = set(archive.namelist())
+        except zipfile.BadZipFile:
+            names = set()
+        if "[Content_Types].xml" in names and "word/document.xml" in names:
+            raise ValueError("文件内容是 DOCX，请使用 .docx 扩展名")
+
+    control_chars = sum(
+        byte < 32 and byte not in (9, 10, 12, 13) for byte in file_content
+    )
+    if b"\x00" in file_content or control_chars > max(1, len(file_content) // 100):
+        raise ValueError("文件内容与文本格式不匹配")
+
+
+def _has_poor_native_text(text: str, min_chars: int) -> bool:
+    visible_chars = [char for char in text if not char.isspace()]
+    if not visible_chars:
+        return True
+
+    meaningful_chars = sum(char.isalnum() for char in visible_chars)
+    if meaningful_chars < min_chars:
+        return True
+    return meaningful_chars / len(visible_chars) < MIN_TEXT_QUALITY_RATIO
 
 
 def _median(vals):
@@ -194,6 +264,8 @@ def parse_pdf(file_path: str) -> "ParsedDocument":
     min_chars = getattr(settings, "DOC_PARSER_MIN_TEXT_CHARS", 30)
     with pdfplumber.open(file_path) as pdf:
         doc.page_count = len(pdf.pages)
+        if doc.page_count > MAX_PDF_PAGES:
+            raise ValueError(f"PDF 页数不能超过 {MAX_PDF_PAGES} 页")
         parts = []
         for pi, page in enumerate(pdf.pages, start=1):
             page_has_images = bool(page.images)
@@ -201,13 +273,13 @@ def parse_pdf(file_path: str) -> "ParsedDocument":
                 doc.has_images = True
             page_text, headings = _extract_page_text(page)
             page_tables = _extract_page_tables(page)
-            page_content = "\n".join([page_text, *page_tables]).strip()
+            page_quality_text = "\n".join([page_text, *page_tables]).strip()
             doc.page_texts.append(
                 "\n".join(
                     [*(f"[表格 P{pi}]\n{table}" for table in page_tables), page_text]
                 ).strip()
             )
-            if page_has_images and len(page_content) < min_chars:
+            if page_has_images and _has_poor_native_text(page_quality_text, min_chars):
                 doc.scanned_pages.append(pi)
             for h in headings:
                 doc.sections.append({**h, "page": pi})
@@ -227,71 +299,158 @@ def parse_pdf(file_path: str) -> "ParsedDocument":
     return doc
 
 
+@dataclass(frozen=True)
+class DocxImagePayload:
+    anchor_id: str
+    content_type: str
+    image_bytes: bytes
+
+
+class _DocxImageCollector:
+    def __init__(self):
+        self.payloads = []
+
+    def add(self, part, relationship_id: str) -> str:
+        target = part.related_parts.get(relationship_id)
+        if target is None:
+            return ""
+
+        anchor_id = f"image-{len(self.payloads) + 1}"
+        self.payloads.append(
+            DocxImagePayload(
+                anchor_id=anchor_id,
+                content_type=target.content_type,
+                image_bytes=target.blob,
+            )
+        )
+        return f"[[DOCX_IMAGE:{anchor_id}]]"
+
+
+def _iter_docx_paragraph_content(element, part, image_collector):
+    from docx.oxml.ns import qn
+
+    if element.tag == qn("w:t"):
+        yield element.text or ""
+        return
+    if element.tag == qn("w:tab"):
+        yield "\t"
+        return
+    if element.tag in (qn("w:br"), qn("w:cr")):
+        yield "\n"
+        return
+    if element.tag in (qn("w:drawing"), qn("w:pict")):
+        image_relationships = []
+        for child in element.iter():
+            if child.tag == qn("a:blip"):
+                relationship_id = child.get(qn("r:embed"))
+            elif child.tag.endswith("}imagedata"):
+                relationship_id = child.get(qn("r:id"))
+            else:
+                continue
+            if relationship_id and relationship_id not in image_relationships:
+                image_relationships.append(relationship_id)
+        for relationship_id in image_relationships:
+            placeholder = image_collector.add(part, relationship_id)
+            if placeholder:
+                yield placeholder
+        return
+    if element.tag in (qn("w:pPr"), qn("w:rPr")):
+        return
+
+    for child in element.iterchildren():
+        yield from _iter_docx_paragraph_content(child, part, image_collector)
+
+
+def _docx_paragraph_text(paragraph, image_collector) -> str:
+    return "".join(
+        _iter_docx_paragraph_content(paragraph._p, paragraph.part, image_collector)
+    ).strip()
+
+
+def _docx_container_parts(container, image_collector, tables=None) -> list[str]:
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    parts = []
+    for block in container.iter_inner_content():
+        if isinstance(block, Paragraph):
+            text = _docx_paragraph_text(block, image_collector)
+            if text:
+                parts.append(text)
+        elif isinstance(block, Table):
+            markdown = _docx_table_markdown(block, image_collector)
+            if markdown:
+                if tables is not None:
+                    tables.append({"page": 0, "markdown": markdown})
+                parts.append(f"[表格]\n{markdown}")
+    return parts
+
+
+def _docx_table_markdown(table, image_collector) -> str:
+    rows = []
+    for row in table.rows:
+        cells = []
+        for cell in row.cells:
+            cell_parts = _docx_container_parts(cell, image_collector)
+            cells.append("<br>".join(cell_parts))
+        rows.append(cells)
+    return _table_to_markdown(rows)
+
+
 def parse_docx(file_path: str) -> "ParsedDocument":
     from docx import Document
 
     doc = ParsedDocument(source_type="docx")
-    d = Document(file_path)
-    doc.image_payloads = _extract_docx_images(d)
+    d = Document(file_path)   #先创建对象
+    image_collector = _DocxImageCollector()
+    parts = []
+    seen_header_footer_parts = set()
+    for section in d.sections:
+        containers = [("页眉", section.header), ("页脚", section.footer)]
+        if section.different_first_page_header_footer:
+            containers.extend(
+                [
+                    ("首页页眉", section.first_page_header),
+                    ("首页页脚", section.first_page_footer),
+                ]
+            )
+        if d.settings.odd_and_even_pages_header_footer:
+            containers.extend(
+                [
+                    ("偶数页页眉", section.even_page_header),
+                    ("偶数页页脚", section.even_page_footer),
+                ]
+            )
+        for label, container in containers:
+            part_id = id(container.part)
+            if part_id in seen_header_footer_parts:
+                continue
+            seen_header_footer_parts.add(part_id)
+            container_parts = _docx_container_parts(
+                container, image_collector, doc.tables
+            )
+            if container_parts:
+                parts.append(f"[{label}]\n" + "\n".join(container_parts))
+
+    parts.extend(_docx_container_parts(d, image_collector, doc.tables))
+    doc.text = "\n\n".join(parts)
+    doc.image_payloads = image_collector.payloads
     doc.has_images = bool(doc.image_payloads)
     doc.image_count = len(doc.image_payloads)
     if doc.has_images:
         doc.warnings.append(
-            f"DOCX 含 {doc.image_count} 张内嵌图片；图片文字仅在启用多模态 OCR 时提取"
+            f"DOCX 含 {doc.image_count} 个图片位置；图片文字仅在启用多模态 OCR 时提取"
         )
-    parts = []
-    for p in d.paragraphs:
-        t = p.text.strip()
-        if t:
-            parts.append(t)
-    doc.text = "\n".join(parts)
-
-    for tbl in d.tables:
-        rows = [[c.text.strip().replace("\n", " ") for c in r.cells] for r in tbl.rows]
-        md = _table_to_markdown(rows)
-        if md:
-            doc.tables.append({"page": 0, "markdown": md})
-            doc.text += f"\n[表格]\n{md}"
     doc.page_count = 1
     return doc
 
 
-def _extract_docx_images(document) -> list[tuple[str, bytes]]:
-    """Extract unique embedded raster images from the body, headers, and footers."""
-    parts = [document.part]
-    for section in document.sections:
-        parts.extend(
-            [
-                section.header.part,
-                section.first_page_header.part,
-                section.even_page_header.part,
-                section.footer.part,
-                section.first_page_footer.part,
-                section.even_page_footer.part,
-            ]
-        )
-
-    images = []
-    seen_parts = set()
-    seen_images = set()
-    while parts:
-        part = parts.pop()
-        if id(part) in seen_parts:
-            continue
-        seen_parts.add(id(part))
-        for relationship in part.rels.values():
-            if relationship.is_external:
-                continue
-            target = relationship.target_part
-            if relationship.reltype.endswith("/image"):
-                image_bytes = target.blob
-                digest = hashlib.sha256(image_bytes).digest()
-                if digest not in seen_images:
-                    seen_images.add(digest)
-                    images.append((target.content_type, image_bytes))
-            elif hasattr(target, "rels"):
-                parts.append(target)
-    return images
+def apply_docx_image_ocr(text: str, recognized_images: dict[str, str]) -> str:
+    for anchor_id, image_text in recognized_images.items():
+        marker = f"[[DOCX_IMAGE:{anchor_id}]]"
+        replacement = f"[图片 OCR: {image_text.strip()}]" if image_text.strip() else ""
+        text = text.replace(marker, replacement)
+    return re.sub(r"\[\[DOCX_IMAGE:[^\]]+\]\]", " ", text).strip()
 
 
 def parse_text(file_path: str, source_type: str = "txt") -> "ParsedDocument":
@@ -322,6 +481,41 @@ def _png_bytes(image) -> bytes:
         return output.getvalue()
 
 
+def _render_pixels_exceed_limit(width: float, height: float) -> bool:
+    if width <= 0 or height <= 0:
+        return True
+    scale = PDF_RENDER_DPI / 72
+    return math.ceil(width * scale) * math.ceil(height * scale) > MAX_PDF_RENDER_PIXELS
+
+
+def _pdf_pages_within_render_limit(
+    file_path: str, selected_pages: list[int] | None
+) -> bool:
+    try:
+        import pdfplumber
+
+        with pdfplumber.open(file_path) as pdf:
+            if len(pdf.pages) > MAX_PDF_PAGES:
+                logger.warning("[doc-parse] PDF 页数超过渲染上限，跳过 OCR 渲染")
+                return False
+            page_numbers = selected_pages or list(range(1, len(pdf.pages) + 1))
+            for page_number in page_numbers:
+                if page_number < 1 or page_number > len(pdf.pages):
+                    logger.warning("[doc-parse] OCR 请求的 PDF 页码无效: %s", page_number)
+                    return False
+                page = pdf.pages[page_number - 1]
+                if _render_pixels_exceed_limit(page.width, page.height):
+                    logger.warning(
+                        "[doc-parse] PDF 第 %s 页渲染像素超过上限，跳过 OCR 渲染",
+                        page_number,
+                    )
+                    return False
+    except Exception as exc:
+        logger.warning("[doc-parse] 无法确认 PDF 页面渲染尺寸，跳过 OCR 渲染: %s", exc)
+        return False
+    return True
+
+
 def _render_pdf_pages(file_path: str, page_numbers: list[int] | None = None) -> list[bytes]:
     """
     把指定 PDF 页面渲染为 PNG 字节。优先 PyMuPDF(fitz)，其次 pdf2image。
@@ -330,12 +524,30 @@ def _render_pdf_pages(file_path: str, page_numbers: list[int] | None = None) -> 
     selected_pages = sorted(set(page_numbers)) if page_numbers is not None else None
     if selected_pages == []:
         return []
+    if not _pdf_pages_within_render_limit(file_path, selected_pages):
+        return []
 
     try:
         import fitz  # PyMuPDF
         with fitz.open(file_path) as pdf:
-            indexes = range(len(pdf)) if selected_pages is None else (page - 1 for page in selected_pages)
-            return [pdf[index].get_pixmap(dpi=150).tobytes("png") for index in indexes]
+            indexes = (
+                list(range(len(pdf)))
+                if selected_pages is None
+                else [page - 1 for page in selected_pages]
+            )
+            rendered = []
+            for index in indexes:
+                page = pdf[index]
+                if _render_pixels_exceed_limit(page.rect.width, page.rect.height):
+                    logger.warning(
+                        "[doc-parse] PDF 第 %s 页渲染像素超过上限，跳过 OCR 渲染",
+                        index + 1,
+                    )
+                    return []
+                rendered.append(
+                    page.get_pixmap(dpi=PDF_RENDER_DPI).tobytes("png")
+                )
+            return rendered
     except ImportError:
         pass
     except Exception as exc:
@@ -349,13 +561,13 @@ def _render_pdf_pages(file_path: str, page_numbers: list[int] | None = None) -> 
 
     try:
         if selected_pages is None:
-            images = convert_from_path(file_path, dpi=150)
+            images = convert_from_path(file_path, dpi=PDF_RENDER_DPI)
         else:
             images = []
             for page_number in selected_pages:
                 page_images = convert_from_path(
                     file_path,
-                    dpi=150,
+                    dpi=PDF_RENDER_DPI,
                     first_page=page_number,
                     last_page=page_number,
                 )
@@ -410,9 +622,9 @@ async def ocr_pdf_with_vlm(
 
 
 async def ocr_docx_images_with_vlm(
-    image_payloads: list[tuple[str, bytes]], vision_model: str | None = None
-) -> str | None:
-    """OCR unique embedded DOCX images and return only images with recognized text."""
+    image_payloads: list[DocxImagePayload], vision_model: str | None = None
+) -> dict[str, str] | None:
+    """识别 DOCX 内嵌图片并按图片锚点返回文字。"""
     if not vision_model or not image_payloads:
         return None
 
@@ -424,10 +636,16 @@ async def ocr_docx_images_with_vlm(
 
     from app.services.client.ai_service import AIService
 
-    results = []
-    for index, (content_type, image_bytes) in enumerate(image_payloads, start=1):
+    results = {}
+    recognized_by_digest = {}
+    for index, payload in enumerate(image_payloads, start=1):
+        image_digest = hashlib.sha256(payload.image_bytes).digest()
+        if image_digest in recognized_by_digest:
+            results[payload.anchor_id] = recognized_by_digest[image_digest]
+            continue
+
         try:
-            with Image.open(io.BytesIO(image_bytes)) as image:
+            with Image.open(io.BytesIO(payload.image_bytes)) as image:
                 if image.width * image.height > MAX_DOCX_IMAGE_PIXELS:
                     logger.warning("[doc-parse] DOCX 内嵌图片 %s 尺寸过大，跳过 OCR", index)
                     continue
@@ -438,13 +656,14 @@ async def ocr_docx_images_with_vlm(
                     rgb_image.close()
             text = (await AIService.ocr_image(png_bytes, vision_model)).strip()
             if text:
-                results.append(f"[DOCX 图片 OCR 补充 {index}，{content_type}]\n{text}")
+                recognized_by_digest[image_digest] = text
+                results[payload.anchor_id] = text
             else:
                 logger.info("[doc-parse] DOCX 内嵌图片 %s 未识别到文字", index)
         except Exception as exc:
             logger.warning("[doc-parse] DOCX 内嵌图片 %s OCR 失败: %s", index, exc)
 
-    return "\n\n".join(results) if results else None
+    return results or None
 
 
 class ParsedDocument:

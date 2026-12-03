@@ -1,6 +1,6 @@
 """面试报告的独立生成服务。
 
-为什么要有这个模块：报告生成原本被塞在 `save_results_node` 里，与最后一题的评分写入、
+为什么要有这个模块：报告生成原本被塞在 `persist_interview_turn_node` 里，与最后一题的评分写入、
 `status=completed` 处在同一个事务中。后果是 SSE 的 done 事件必须等报告写完才能发，
 用户盯着「AI 思考中」等几十秒；同时报告一旦生成失败（LLM 抖动），整个提交也跟着受影响。
 
@@ -9,7 +9,7 @@
     2) 请求外：Celery 任务调用本服务，重建问答数据 → 生成报告 → 落库 → 后置副作用。
 
 本模块同时负责「把生成请求投递出去」这件事（含入队失败时的同步降级），
-供 save_results_node（首次生成）与 get_report / regenerate 接口（自愈重试）共用。
+供 persist_interview_turn_node（首次生成）与 get_report / regenerate 接口（自愈重试）共用。
 """
 
 import json
@@ -339,7 +339,7 @@ class InterviewReportService:
 
         logger.info("[report] 报告已生成: interview_id=%s", interview_id)
 
-        # 后置副作用：原先在 save_results_node 的提交之后执行，现在随报告一起搬到后台。
+        # 后置副作用：原先在 persist_interview_turn_node 的提交之后执行，现在随报告一起搬到后台。
         # 两者各自独立容错 —— 笔记草稿失败不应该连累薄弱点统计。
         await InterviewReportService._run_post_report_side_effects(db, interview)
 
