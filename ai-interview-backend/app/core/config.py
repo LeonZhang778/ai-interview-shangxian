@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     AI_API_KEY: str = ""
     AI_BASE_URL: str = "https://sub.anzhiyu.com/v1"
     AI_MODEL: str = "grok-4.3"
+    XAI_API_KEY: str = ""
+    GROK_MODELS_BASE_URL: str = ""
+    GROK_MODEL: str = ""
     # 备用模型：主模型不可用时的降级模型，留空则不降级（与 LangGraph 三级容错呼应）
     AI_MODEL_FALLBACK: str = ""
     AI_TIMEOUT: int = 30
@@ -174,6 +177,17 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"  # 可选，指定编码
+
+    @model_validator(mode="after")
+    def _apply_grok_environment_overrides(self):
+        """Use legacy Grok environment settings only when the XAI key is active."""
+        if self.XAI_API_KEY:
+            self.AI_API_KEY = self.XAI_API_KEY
+            if self.GROK_MODELS_BASE_URL:
+                self.AI_BASE_URL = self.GROK_MODELS_BASE_URL
+            if self.GROK_MODEL:
+                self.AI_MODEL = self.GROK_MODEL
+        return self
 
     @model_validator(mode="after")
     def _validate_checkpoint_settings(self):

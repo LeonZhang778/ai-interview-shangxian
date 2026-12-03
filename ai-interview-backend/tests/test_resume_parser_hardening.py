@@ -103,7 +103,15 @@ def test_parse_resume_cache_uses_full_text_and_model_prompt_versions(monkeypatch
         chat_kwargs.append(kwargs)
         return json.dumps({"name": "候选人", "skills": ["Python"]}, ensure_ascii=False)
 
+    async def fake_get_active_provider(_provider_type="text"):
+        return {
+            "provider_id": 1,
+            "selected_model": "test-model",
+            "base_url": "https://example.test/v1",
+        }
+
     monkeypatch.setattr(redis_module, "redis_client", cache)
+    monkeypatch.setattr("app.services.client.ai_service._get_active_provider", fake_get_active_provider)
     monkeypatch.setattr(AIService, "_chat", staticmethod(fake_chat))
 
     common_prefix = "简历开头内容" * 100
@@ -124,7 +132,8 @@ def test_parse_resume_cache_uses_full_text_and_model_prompt_versions(monkeypatch
     assert first_input["model"]
     assert first_input["temperature"] == 0.3
     assert first_input["response_format"] == {"type": "json_object"}
-    assert first_input["provider"] in {"qwen", "default"}
+    assert first_input["provider_id"] == 1
+    assert first_input["base_url"] == "https://example.test/v1"
     assert len(chat_kwargs) == 2
     assert all(kwargs["response_format"] == {"type": "json_object"} for kwargs in chat_kwargs)
 

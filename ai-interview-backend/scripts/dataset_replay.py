@@ -76,9 +76,12 @@ def _replay_backup_case(case: dict) -> dict:
             raise RuntimeError(f"simulated:{case['fault_type']}")
         return "BACKUP_OK"
 
+    async def fake_get_active_provider(_provider_type="text"):
+        return {"selected_model": "primary-model"}
+
     async def run():
         with mock.patch.object(AIService, "_call_model", fake_call_model), \
-                mock.patch.object(ai_mod, "_resolve_provider", lambda provider: (None, "primary-model")), \
+                mock.patch.object(ai_mod, "_get_active_provider", fake_get_active_provider), \
                 mock.patch.object(ai_mod, "settings", SimpleNamespace(AI_MODEL_FALLBACK="backup-model")):
             return await AIService._chat([{"role": "user", "content": "hi"}])
 
