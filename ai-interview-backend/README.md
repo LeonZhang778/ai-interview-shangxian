@@ -33,6 +33,8 @@ ai-interview-backend/
 ├── docker-compose.yml           全栈本地编排（app / worker / beat / pg / redis / nginx）
 ├── docker-compose.dev.yml       开发环境覆盖
 ├── docker-compose.prod.yml      生产环境覆盖
+├── .dockerignore                 Docker 构建上下文忽略清单
+├── .gitignore                    后端本地忽略清单
 └── deploy.sh                    手工按 SHA 部署的辅助脚本（CI/CD 为首选路径）
 ```
 
@@ -57,6 +59,8 @@ ai-interview-backend/
 | `ruff.toml` | 只启用 `E9/F63/F7/F82/F811` 这类会导致运行时报错的规则作为门禁。 |
 | `.env.example` | 环境变量模板（数据库、Redis、邮件、AI 服务商、鉴权密钥等）。 |
 | `Dockerfile` / `Dockerfile.dev` | 生产 / 开发镜像；生产镜像已装 FFmpeg、FFprobe 供媒体工具调用。 |
+| `.dockerignore` | Docker 构建上下文排除清单，避免把本地缓存、日志等打入镜像。 |
+| `.gitignore` | 本地忽略清单（排除 `.env`、`uploads` 实际文件、日志等）。 |
 | `docker-compose.yml` | 全栈本地编排：`app`（API）、`celery-worker`、`celery-beat`、`postgres`、`redis`、`nginx`。 |
 | `docker-compose.dev.yml` / `.prod.yml` | 开发 / 生产环境覆盖配置。 |
 | `deploy.sh` | 手工按不可变 SHA 镜像部署的辅助脚本；CI/CD 是首选部署路径。 |
