@@ -22,7 +22,7 @@ ai-interview-backend/
 ├── resources/                   运行期静态资源（邮件 HTML 模板）
 ├── nginx/                       Nginx 容器与站点配置
 ├── uploads/                     本地上传目录（头像、简历；生产通常挂载卷）
-├── .github/workflows/           后端专属 CI/CD 工作流
+├── .github/workflows/           后端目录下的 CI 工作流副本
 ├── alembic.ini                  Alembic 配置（script_location=migrations）
 ├── requirements.txt             Python 依赖锁
 ├── pytest.ini                   pytest markers 与测试策略
@@ -50,7 +50,7 @@ ai-interview-backend/
 | `resources/` | 邮件 HTML 模板（注册验证、找回密码、欢迎、候补名单验证/通知）。运行期通过文件路径读取，不需要打进 Python 包。 |
 | `nginx/` | Nginx 镜像与站点配置（`default.conf` 容器内站点、`prepwise.conf` 宿主机 `/etc/nginx/sites-available` 模板）。 |
 | `uploads/` | 本地文件上传落盘目录（`avatars/`、`resumes/`，仅保留 `.gitkeep`）。生产通过卷挂载，媒体工具文件另行落盘到 `uploads/media`。 |
-| `.github/workflows/` | 后端仓库的 CI（quick-check、preview-deploy、production-deploy）。 |
+| `.github/workflows/` | 后端目录内的 CI 工作流（quick-check、preview-deploy、production-deploy）。GitHub 只识别仓库根目录 `.github/workflows/`，此处的副本不会自动触发。 |
 | `alembic.ini` | Alembic 配置入口，`script_location = migrations`；数据库 URL 由 `migrations/env.py` 从 settings 读取。 |
 | `requirements.txt` | FastAPI / SQLAlchemy / asyncpg / Celery / LangGraph / OpenAI 等依赖的精确版本。 |
 | `pytest.ini` | 定义 `unit` / `integration` / `evaluation` / `load` 四个 marker。 |
@@ -114,18 +114,18 @@ app/
 | `app/api/client/v1/__init__.py` | v1 用户端路由包。 |
 | `app/api/client/v1/auth.py` | 注册、登录、验证码、找回密码、刷新 token（`/auth`）。 |
 | `app/api/client/v1/demo.py` | 演示接口（`/demo`）。 |
-| `app/api/client/v1/config.py` | 前端运行期配置下发（`/config`）。 |
-| `app/api/client/v1/aws.py` | S3/AWS 相关操作（`/aws`）。 |
+| `app/api/client/v1/config.py` | 运行期配置：健康检查、版本发布信息、站点信息（`/config`）。 |
+| `app/api/client/v1/aws.py` | 获取 S3 临时凭证（`/aws`）。 |
 | `app/api/client/v1/waiting_list.py` | 候补名单申请与邮件验证（`/waiting-list`）。 |
-| `app/api/client/v1/resume.py` | 简历上传、解析与查询（`/resumes`）。 |
-| `app/api/client/v1/interview.py` | 面试会话、答题（含 SSE 流式）、报告（`/interviews`）。 |
+| `app/api/client/v1/resume.py` | 简历上传、按 id 查询与列表（`/resumes`）。 |
+| `app/api/client/v1/interview.py` | 面试会话：开始、答题（含 SSE 流式）、报告生成/重生成/导出 DOCX、分享、差距分析、消息列表（`/interviews`）。 |
 | `app/api/client/v1/experience.py` | 面经浏览、投稿、收藏、分组（`/experiences`）。 |
 | `app/api/client/v1/learning_note.py` | 学习笔记 CRUD 与 AI 总结（`/learning-notes`）。 |
 | `app/api/client/v1/notebook.py` | 笔记本（文件夹）管理（`/notebooks`）。 |
 | `app/api/client/v1/note_template.py` | 笔记模板（面试复盘/错题/面经/知识笔记）（`/note-templates`）。 |
 | `app/api/client/v1/flashcard.py` | 闪卡复习与间隔重复（`/flashcards`）。 |
 | `app/api/client/v1/weakness.py` | 薄弱项分析（`/weakness`）。 |
-| `app/api/client/v1/image.py` | 图片上传与处理（`/images`）。 |
+| `app/api/client/v1/image.py` | 图片生成任务提交与任务列表/详情/删除（`/images`）。 |
 | `app/api/client/v1/announcement.py` | 公告浏览（`/announcements`）。 |
 | `app/api/client/v1/feedback.py` | 用户反馈提交与查询（`/feedbacks`）。 |
 | `app/api/client/v1/tracking.py` | 页面曝光/埋点上报（`/track`）。 |
@@ -418,9 +418,9 @@ app/
 | `nginx/prepwise.conf` | 宿主机 `/etc/nginx/sites-available` 站点模板。 |
 | `uploads/avatars/.gitkeep` | 头像上传目录。 |
 | `uploads/resumes/.gitkeep` | 简历上传目录。 |
-| `.github/workflows/quick-check.yml` | PR 快速检查（Lint / 单测等）。 |
-| `.github/workflows/preview-deploy.yml` | 预览环境构建部署。 |
-| `.github/workflows/production-deploy.yml` | 生产环境构建部署。 |
+| `.github/workflows/quick-check.yml` | PR 快速检查（仅对改动的 `.py` / requirements / Dockerfile 做语法与 flake8 断言）；目前仅存在于后端目录，仓库根目录无同名工作流。 |
+| `.github/workflows/preview-deploy.yml` | 预览环境构建部署（同上，位于后端目录）。 |
+| `.github/workflows/production-deploy.yml` | 生产环境构建部署（同上，位于后端目录）。 |
 
 ---
 
