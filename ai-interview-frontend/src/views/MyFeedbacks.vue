@@ -82,7 +82,7 @@ function formatTime(iso) {
 .page-header h2 {
   margin: 0 0 4px;
   font-size: 20px;
-  font-family: Inter, sans-serif;
+  font-family: "Noto Sans SC", sans-serif;
   background:var(--title-gradient);
   -webkit-background-clip: text;
   background-clip: text;
@@ -137,7 +137,7 @@ function formatTime(iso) {
 .reply-label { font-size: 12px; font-weight: 600; color: var(--green); margin-bottom: 6px; }
 .reply-content {
   font-size: 13px;
-  color: #A3A3A3;
+  color: var(--text-secondary);
   line-height: 1.6;
   margin: 0;
   white-space: pre-wrap;

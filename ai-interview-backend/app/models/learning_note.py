@@ -37,6 +37,7 @@ class LearningNote(BaseModel):
     interview = relationship("Interview", backref="learning_notes", foreign_keys=[interview_id])
 
     __table_args__ = (
+        Index("ix_learning_notes_search_vector", "search_vector", postgresql_using="gin"),
         Index("ix_learning_notes_user_type", "user_id", "note_type"),
         Index("ix_learning_notes_visibility", "visibility", "status"),
     )

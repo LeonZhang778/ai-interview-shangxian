@@ -1,5 +1,6 @@
-from app.schedule.jobs.media_tasks import _status_event_name
-from app.services.media.observability import build_media_event_payload, hash_user_id
+from app.modules.media.tasks import _status_event_name
+from app.modules.media.observability import build_media_event_payload
+from app.modules.media.observability import hash_user_id
 
 
 def test_media_event_payload_hashes_user_id_and_keeps_safe_fields():

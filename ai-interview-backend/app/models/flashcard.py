@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
@@ -18,7 +18,7 @@ class Flashcard(BaseModel):
     ease_factor = Column(Float, nullable=False, default=2.5)
     interval = Column(Integer, nullable=False, default=0)
     repetitions = Column(Integer, nullable=False, default=0)
-    next_review_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    next_review_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     last_reviewed_at = Column(DateTime, nullable=True)
     last_quality = Column(Integer, nullable=True)
 

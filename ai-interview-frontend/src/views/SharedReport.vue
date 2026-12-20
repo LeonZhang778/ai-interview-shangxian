@@ -1,105 +1,121 @@
 <template>
-  <div class="container">
-    <div v-if="loading" class="loading">加载报告中...</div>
-
-    <div v-else-if="report" style="max-width:700px;margin:30px auto">
-      <!-- 头部提示 -->
-      <div class="share-banner">
-        <span class="banner-icon"><BaseIcon name="link" :size="16" /></span>
-        <span>这是来自 <strong>智面AI</strong> 的面试报告分享</span>
+  <div class="shared-report-page">
+    <div class="container">
+      <div v-if="loading" class="loading">
+        <div class="loading-spinner"></div>
+        <span>加载报告中…</span>
       </div>
 
-      <!-- 总分 -->
-      <div class="card score-card">
-        <div class="score-circle">
-          <span class="score-num">{{ data.overall_score }}</span>
-          <span class="score-label">/10</span>
+      <template v-else-if="report">
+        <!-- 头部提示 -->
+        <div class="share-banner">
+          <BaseIcon name="link" :size="15" />
+          <span>这是来自 <strong>智面 AI</strong> 的面试报告分享</span>
         </div>
-        <div class="score-info">
-          <h2>面试评估报告</h2>
-          <p class="position" v-if="data.target_position">{{ data.target_position }}</p>
-          <p class="hire-rec" v-if="report.hire_recommendation">
-            {{ report.hire_recommendation }}
-          </p>
-        </div>
-      </div>
 
-      <!-- 总结 -->
-      <div class="card" style="margin-top:16px" v-if="report.summary">
-        <h3 style="margin-bottom:10px;color:var(--accent-light)">总体评价</h3>
-        <p style="font-size:14px;line-height:1.8;color:var(--text-secondary)">{{ report.summary }}</p>
-      </div>
-
-      <div class="card" style="margin-top:16px" v-if="Object.keys(report.dimension_scores || {}).length">
-        <h3 style="margin-bottom:12px;color:var(--accent-light)">结构化维度评分</h3>
-        <div v-for="(score, key) in report.dimension_scores" :key="key" class="shared-dimension-row">
-          <div class="shared-dimension-label"><span>{{ dimensionLabel(key) }}</span><strong>{{ score }}/10</strong></div>
-          <div class="shared-dimension-bar"><div :style="{ width: `${Math.max(0, Math.min(100, score * 10))}%` }"></div></div>
-        </div>
-      </div>
-
-      <!-- 优势 & 不足 -->
-      <div class="two-col" style="margin-top:16px">
-        <div class="card" v-if="report.strengths?.length">
-          <h3 style="margin-bottom:10px;color:var(--green)">优势</h3>
-          <ul>
-            <li v-for="(s, i) in report.strengths" :key="i">{{ s }}</li>
-          </ul>
-        </div>
-        <div class="card" v-if="report.weaknesses?.length">
-          <h3 style="margin-bottom:10px;color:var(--red)">不足</h3>
-          <ul>
-            <li v-for="(w, i) in report.weaknesses" :key="i">{{ w }}</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- 建议 -->
-      <div class="card" style="margin-top:16px" v-if="report.suggestions?.length">
-        <h3 style="margin-bottom:10px;color:var(--accent-light)">改进建议</h3>
-        <ul>
-          <li v-for="(s, i) in report.suggestions" :key="i">{{ s }}</li>
-        </ul>
-      </div>
-
-      <!-- 各题得分 -->
-      <div class="card" style="margin-top:16px" v-if="report.question_scores?.length">
-        <h3 style="margin-bottom:12px"><BaseIcon name="chart" :size="16" /> 各题得分</h3>
-        <div v-for="(q, i) in report.question_scores" :key="i" class="q-score-item">
-          <div class="q-score-header">
-            <span class="q-index">Q{{ i + 1 }}</span>
-            <span class="q-text">{{ q.question }}</span>
-            <span class="q-score" :style="{ color: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }">
-              {{ q.score }}
-            </span>
+        <!-- 总分 -->
+        <section class="card score-card">
+          <div class="score-circle" :class="`is-${overall.state}`">
+            <template v-if="overall.state === 'ready'">
+              <span class="score-num">{{ overall.value }}</span>
+              <span class="score-total">/10</span>
+            </template>
+            <span v-else class="score-status">{{ overall.label }}</span>
           </div>
-          <div class="q-bar">
-            <div class="q-bar-fill" :style="{ width: (q.score * 10) + '%', background: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }"></div>
+          <div class="score-info">
+            <h1 class="report-title">面试评估报告</h1>
+            <p class="position" v-if="data.target_position">{{ data.target_position }}</p>
+            <p class="hire-rec" v-if="report.hire_recommendation">{{ report.hire_recommendation }}</p>
           </div>
+        </section>
+
+        <!-- 总结 -->
+        <section class="card" v-if="report.summary">
+          <h2 class="card-title">总体评价</h2>
+          <p class="card-body-text">{{ report.summary }}</p>
+        </section>
+
+        <!-- 维度评分 -->
+        <section class="card" v-if="dimensionEntries.length">
+          <h2 class="card-title">结构化维度评分</h2>
+          <div v-for="entry in dimensionEntries" :key="entry.key" class="dimension-row">
+            <div class="dimension-head">
+              <span>{{ dimensionLabel(entry.key) }}</span>
+              <strong :class="`is-${entry.state.state}`">
+                {{ entry.state.state === 'ready' ? `${entry.state.value}/10` : entry.state.label }}
+              </strong>
+            </div>
+            <div v-if="entry.state.state === 'ready'" class="bar">
+              <div class="bar-fill" :style="{ width: `${clampScore(entry.state.value)}%` }"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 优势 & 不足 -->
+        <div class="two-col" v-if="report.strengths?.length || report.weaknesses?.length">
+          <section class="card" v-if="report.strengths?.length">
+            <h2 class="card-title title-success">优势</h2>
+            <ul class="bullet-list">
+              <li v-for="(s, i) in report.strengths" :key="i">{{ s }}</li>
+            </ul>
+          </section>
+          <section class="card" v-if="report.weaknesses?.length">
+            <h2 class="card-title title-error">不足</h2>
+            <ul class="bullet-list">
+              <li v-for="(w, i) in report.weaknesses" :key="i">{{ w }}</li>
+            </ul>
+          </section>
         </div>
-      </div>
 
-      <!-- CTA引导 -->
-      <div class="card cta-card" style="margin-top:24px;margin-bottom:40px">
-        <h3 style="margin-bottom:8px;color:var(--text-primary)"><BaseIcon name="target" :size="16" /> 也想试试 AI 模拟面试？</h3>
-        <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px">上传简历，AI 为你量身定制面试题，实时评估你的表现</p>
-        <router-link to="/register" class="btn-cta">免费开始面试</router-link>
-      </div>
-    </div>
+        <!-- 建议 -->
+        <section class="card" v-if="report.suggestions?.length">
+          <h2 class="card-title">改进建议</h2>
+          <ul class="bullet-list">
+            <li v-for="(s, i) in report.suggestions" :key="i">{{ s }}</li>
+          </ul>
+        </section>
 
-    <div v-else class="card" style="text-align:center;padding:60px;max-width:500px;margin:60px auto;color:var(--text-muted)">
-        <p style="font-size:40px;margin-bottom:16px"><BaseIcon name="link" :size="40" /></p>
-      <p style="font-size:16px;margin-bottom:8px">分享链接无效或已失效</p>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px">该分享可能已被取消或链接不正确</p>
-      <router-link to="/" style="display:inline-block;padding:10px 24px;background: var(--accent-primary); color: var(--bg-base);border-radius:8px;text-decoration:none">
-        前往智面AI
-      </router-link>
+        <!-- 各题得分 -->
+        <section class="card" v-if="report.question_scores?.length">
+          <h2 class="card-title"><BaseIcon name="chart" :size="15" /> 各题得分</h2>
+          <div v-for="(q, i) in report.question_scores" :key="i" class="q-item">
+            <div class="q-head">
+              <span class="q-index">Q{{ i + 1 }}</span>
+              <span class="q-text">{{ q.question }}</span>
+              <span v-if="questionState(q).state === 'ready'" class="q-score" :class="`level-${level(q.score)}`">
+                {{ q.score }}
+              </span>
+              <span v-else class="q-pending" :class="`is-${questionState(q).state}`">
+                {{ questionState(q).label }}
+              </span>
+            </div>
+            <div v-if="questionState(q).state === 'ready'" class="bar q-bar">
+              <div class="bar-fill" :class="`level-${level(q.score)}`" :style="{ width: clampScore(q.score) + '%' }"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="card cta-card">
+          <h2 class="card-title"><BaseIcon name="target" :size="15" /> 也想试试 AI 模拟面试？</h2>
+          <p class="cta-text">上传简历，AI 为你量身定制面试题，实时评估你的表现</p>
+          <router-link to="/register" class="btn-cta">免费开始面试</router-link>
+        </section>
+      </template>
+
+      <!-- 链接失效 -->
+      <div v-else class="card invalid-card">
+        <BaseIcon name="link" :size="40" class="invalid-icon" />
+        <p class="invalid-title">分享链接无效或已失效</p>
+        <p class="invalid-hint">该分享可能已被取消，或链接不正确</p>
+        <router-link to="/" class="btn-cta">前往智面 AI</router-link>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getSharedReport } from '../api/interview'
 import BaseIcon from '../components/BaseIcon.vue'
@@ -110,14 +126,60 @@ const data = ref(null)
 const report = ref(null)
 const loading = ref(true)
 
-function dimensionLabel(key) {
-  return {
-    technical_accuracy: '技术准确性',
-    reasoning: '分析与推理',
-    evidence: '项目证据',
-    communication: '表达与结构'
-  }[key] || key
+const DIMENSION_LABELS = {
+  technical_accuracy: '技术准确性',
+  reasoning: '分析与推理',
+  evidence: '项目证据',
+  communication: '表达与结构'
 }
+
+function dimensionLabel(key) {
+  return DIMENSION_LABELS[key] || key
+}
+
+function clampScore(score) {
+  return Math.max(0, Math.min(100, score * 10))
+}
+
+function level(score) {
+  if (score >= 7) return 'good'
+  if (score >= 5) return 'warn'
+  return 'bad'
+}
+
+/**
+ * 统一的状态机 —— 取代原先 hasScore / evaluationScoreStatus / overallScoreStatus 三套并行判断。
+ * 返回 { state: 'ready' | 'pending' | 'failed', value }，
+ * 只有 ready 才渲染分数，避免出现「0 分」和「评估中」互相矛盾。
+ */
+function scoreState(score, evaluation) {
+  const numeric = typeof score === 'number' && Number.isFinite(score)
+  if (numeric) return { state: 'ready', value: score }
+  if (evaluation?.status === 'failed') return { state: 'failed', label: '评估失败' }
+  return { state: 'pending', label: '评估中' }
+}
+
+function questionState(q) {
+  return scoreState(q?.score, q?.evaluation)
+}
+
+// 总分：任一题目评估失败 → 部分失败；全部无分 → 评估中
+const overall = computed(() => {
+  const base = scoreState(data.value?.overall_score)
+  if (base.state === 'ready') return base
+  const questions = report.value?.question_scores || []
+  const failed = questions.some(q => q?.evaluation?.status === 'failed')
+  if (failed) return { state: 'failed', label: '部分评估失败' }
+  return { state: 'pending', label: '评估中' }
+})
+
+const dimensionEntries = computed(() => {
+  const dims = report.value?.dimension_scores || {}
+  return Object.keys(dims).map(key => ({
+    key,
+    state: scoreState(dims[key])
+  }))
+})
 
 onMounted(async () => {
   try {
@@ -133,159 +195,311 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* ============================================================
+   公开分享报告 —— 暖纸色板，单一状态机驱动所有「评估中/失败」
+   ============================================================ */
+.shared-report-page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text-primary);
+  padding: 8px 0 1px;
+}
+
+.container {
+  max-width: var(--container-reading);
+  margin: 0 auto;
+  padding: 24px 20px 72px;
+}
+
 .loading {
   text-align: center;
-  padding: 80px;
+  padding: 96px 20px;
   color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
+.loading-spinner {
+  width: 28px; height: 28px;
+  border: 2px solid var(--border-default);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 卡片统一节奏 */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  margin-top: 14px;
+}
+.card:first-of-type { margin-top: 0; }
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 12px;
+}
+.title-success { color: var(--state-success); }
+.title-error { color: var(--state-error); }
+.card-body-text {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+/* 分享提示条 */
 .share-banner {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 20px;
-  background: rgba(128, 128, 128, 0.1);
-  border: 1px solid rgba(128, 128, 128, 0.2);
-  border-radius: 8px;
-  margin-bottom: 20px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
   font-size: 13px;
   color: var(--text-secondary);
 }
-.banner-icon {
-  font-size: 16px;
-}
+.share-banner strong { color: var(--text-primary); font-weight: 600; }
+
+/* 总分 */
 .score-card {
   display: flex;
   align-items: center;
   gap: 24px;
 }
 .score-circle {
-  width: 90px;
-  height: 90px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  background: var(--accent-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
+  gap: 2px;
+  background: var(--accent-primary);
+  color: var(--on-accent);
+}
+/* 非就绪状态用中性底，不用强调色冒充分数 */
+.score-circle.is-pending,
+.score-circle.is-failed {
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-hover);
+  color: var(--text-muted);
 }
 .score-num {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 32px;
-  font-weight: 700;
-  color: white;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
-.score-label {
-  font-size: 14px;
-  color: rgba(255,255,255,0.7);
+/* 对齐到数字基线的视觉位置，而不是整组基线下坠 */
+.score-total {
+  font-size: 12px;
+  opacity: 0.78;
+  align-self: flex-end;
+  margin-bottom: 20px;
+  line-height: 1;
 }
-.score-info h2 {
-  font-family: Inter, sans-serif;
-  font-size: 20px;
-  margin-bottom: 4px;
+.score-status {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  padding: 0 8px;
+  line-height: 1.35;
+}
+
+.score-info { min-width: 0; }
+.report-title {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 21px;
+  font-weight: 600;
+  margin: 0 0 4px;
   color: var(--text-primary);
 }
 .position {
   font-size: 14px;
-  color: var(--accent-purple);
-  margin-bottom: 4px;
+  color: var(--text-secondary);
+  margin: 0 0 4px;
 }
-.shared-dimension-row { margin-top:12px; }
-.shared-dimension-label { display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--text-secondary); }
-.shared-dimension-label strong { color:var(--text-primary); }
-.shared-dimension-bar { height:7px; margin-top:6px; border-radius:4px; background:var(--bg-hover); overflow:hidden; }
-.shared-dimension-bar div { height:100%; border-radius:inherit; background:var(--accent-primary); }
 .hire-rec {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin: 0;
+  line-height: 1.6;
 }
+
+/* 维度 */
+.dimension-row { margin-top: 14px; }
+.dimension-row:first-of-type { margin-top: 0; }
+.dimension-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.dimension-head strong { color: var(--text-primary); font-weight: 600; }
+.dimension-head strong.is-pending,
+.dimension-head strong.is-failed { color: var(--text-dim); font-weight: 500; }
+
+.bar {
+  height: 7px;
+  margin-top: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  transition: width 0.5s ease;
+}
+.bar-fill.level-good { background: var(--state-success); }
+.bar-fill.level-warn { background: var(--state-warning); }
+.bar-fill.level-bad { background: var(--state-error); }
+
+/* 两栏 */
 .two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 14px;
+  margin-top: 14px;
 }
-@media (max-width: 520px) {
-  .two-col { grid-template-columns: 1fr; }
-}
-ul {
-  list-style: none;
-  padding: 0;
-}
-ul li {
-  font-size: 14px;
-  line-height: 1.8;
-  padding-left: 16px;
+.two-col .card { margin-top: 0; }
+
+.bullet-list { list-style: none; padding: 0; margin: 0; }
+.bullet-list li {
   position: relative;
+  font-size: 14px;
+  line-height: 1.75;
+  padding-left: 15px;
   color: var(--text-secondary);
 }
-ul li::before {
-  content: '•';
+.bullet-list li + li { margin-top: 6px; }
+.bullet-list li::before {
+  content: '';
   position: absolute;
   left: 0;
-  color: var(--text-muted);
+  top: 0.72em;
+  width: 5px;
+  height: 1px;
+  background: var(--border-hover);
 }
-.q-score-item {
-  margin-bottom: 14px;
-}
-.q-score-header {
+
+/* 各题 */
+.q-item + .q-item { margin-top: 16px; }
+.q-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
   font-size: 14px;
-  color: var(--text-primary);
 }
 .q-index {
-  background: rgba(128, 128, 128,0.1);
+  flex: none;
   padding: 2px 8px;
-  border-radius: 4px;
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--accent-purple);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
 }
 .q-text {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-secondary);
 }
 .q-score {
+  flex: none;
   font-weight: 700;
   font-size: 16px;
-  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
-.q-bar {
-  height: 6px;
-  background: var(--bg-hover);
-  border-radius: 3px;
-  overflow: hidden;
+.q-score.level-good { color: var(--state-success); }
+.q-score.level-warn { color: var(--state-warning); }
+.q-score.level-bad { color: var(--state-error); }
+
+.q-pending {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
 }
-.q-bar-fill {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.5s ease;
-}
+.q-pending.is-failed { color: var(--state-error); }
+.q-bar { margin-top: 7px; }
 
 /* CTA */
 .cta-card {
   text-align: center;
+  margin-top: 24px;
   background: var(--bg-surface);
-  border: 1px solid rgba(128, 128, 128, 0.2);
+}
+.cta-card .card-title { justify-content: center; }
+.cta-text {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0 0 18px;
 }
 .btn-cta {
-  display: inline-block;
-  padding: 12px 32px;
-  background: var(--accent-primary); color: var(--bg-base);
-  border-radius: 8px;
-  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 28px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--on-accent);
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.3s;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-cta:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  background: var(--accent-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+/* 失效 */
+.invalid-card {
+  text-align: center;
+  padding: 56px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 40px;
+}
+.invalid-icon { color: var(--text-dim); margin-bottom: 8px; }
+.invalid-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0; }
+.invalid-hint { font-size: 13px; color: var(--text-dim); margin: 0 0 20px; }
+
+@media (max-width: 560px) {
+  .two-col { grid-template-columns: 1fr; }
+  .score-card { gap: 18px; }
+  .container { padding: 16px 16px 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-fill { transition: none; }
+  .btn-cta:hover { transform: none; }
 }
 </style>

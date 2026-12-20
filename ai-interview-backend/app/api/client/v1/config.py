@@ -1,10 +1,9 @@
 from fastapi import APIRouter
-from sqlalchemy import select
 from app.schemas.response import ApiResponse
-from app.common.release import RELEASE_CONFIG
-from app.services.common.redis import redis_client
-from app.db.session import get_db
-from app.models.setting import SystemSetting
+from app.shared.release import RELEASE_CONFIG
+from app.infrastructure.redis.client import redis_client
+from app.infrastructure.database.session import get_db
+from app.modules.settings.service import settings_service
 from sqlalchemy import text
 
 router = APIRouter()
@@ -66,28 +65,8 @@ async def get_release_config():
 @router.get("/site-info")
 async def get_site_info():
     """获取公开的站点配置（无需认证）"""
-    from app.db.session import get_session_local
+    from app.infrastructure.database.session import get_session_local
     SessionLocal = get_session_local()
     async with SessionLocal() as db:
-        result = await db.execute(select(SystemSetting))
-        settings = result.scalars().all()
-        data = {s.key: s.value for s in settings}
-
-    # 只返回公开字段
-    public_keys = [
-        "site_name", "site_slogan", "site_logo",
-        "seo_title", "seo_description",
-        "icp_number", "contact_email",
-        "register_enabled", "guest_enabled",
-        "image_generation_enabled",
-    ]
-    site_info = {k: data.get(k, "") for k in public_keys}
-
-    # 布尔字段转为实际 bool。
-    # 设置项缺失（如老库尚未 seed 的新开关）时按“开启”处理，与 seed 默认值一致；
-    # 否则空字符串会被判定为 False，导致新增开关在未 seed 的环境被误判为关闭。
-    for bool_key in ("register_enabled", "guest_enabled", "image_generation_enabled"):
-        raw = data.get(bool_key)
-        site_info[bool_key] = True if not raw else str(raw).lower() in ("true", "1", "yes")
-
+        site_info = await settings_service.public_site_info(db)
     return ApiResponse.success(data=site_info)

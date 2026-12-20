@@ -1,9 +1,9 @@
 import logging
 
 from app.core.config import settings
-from app.exceptions.http_exceptions import APIException
+from app.shared.exceptions.http import APIException
 from app.models.user import User
-from app.services.common.redis import redis_client
+from app.infrastructure.redis.client import redis_client
 
 logger = logging.getLogger(__name__)
 

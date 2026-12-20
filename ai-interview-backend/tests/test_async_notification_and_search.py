@@ -1,8 +1,8 @@
 import asyncio
 
 from app.core.config import settings
-from app.services.client.notification_service import NotificationService
-from app.services.client.search_backend_service import SearchBackendService
+from app.modules.notification.service import NotificationService
+from app.modules.learning.search_service import SearchBackendService
 
 
 class FakeDb:
@@ -24,7 +24,7 @@ class FakeDb:
 def test_enqueue_notification_dispatches_celery_task(monkeypatch):
     calls = []
 
-    from app.schedule.jobs import notification_tasks
+    from app.modules.notification import tasks as notification_tasks
     monkeypatch.setattr(notification_tasks.create_notification_task, "delay", lambda **kwargs: calls.append(kwargs))
 
     db = FakeDb()
@@ -50,7 +50,7 @@ def test_enqueue_notification_dispatches_celery_task(monkeypatch):
 
 
 def test_enqueue_notification_falls_back_to_sync_create(monkeypatch):
-    from app.schedule.jobs import notification_tasks
+    from app.modules.notification import tasks as notification_tasks
 
     def fail_delay(**kwargs):
         raise RuntimeError("broker down")

@@ -3,9 +3,9 @@
 背景（2026-10 线上简历解析连续失败排查）：
 resume.parse / interview.generate_report / notification.create 等任务此前直接用
 ``asyncio.run()`` 执行协程 —— 每个任务新建一个事件循环并在结束时关闭。而
-DB 引擎（app.db.base 全局 asyncpg 连接池）、AsyncOpenAI 客户端
-（app.services.client.ai_service 模块级单例）、Redis 客户端
-（app.services.common.redis 模块级单例）都是进程级单例，连接在首次使用时
+DB 引擎（app.infrastructure.database.engine 全局 asyncpg 连接池）、AsyncOpenAI 客户端
+（app.infrastructure.ai.service 模块级单例）、Redis 客户端
+（app.infrastructure.redis.client 模块级单例）都是进程级单例，连接在首次使用时
 绑定到「当时的」事件循环。上一个任务的循环一关，下一个任务在新循环里再拿到
 这些旧连接就会抛 ``Event loop is closed`` / ``Future attached to a different
 loop``，落到业务上就是简历解析偶发 failed（生产 celery-worker 日志

@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
 .submit-button {
   width: 100%;
   padding: 13px 20px;
-  color: var(--bg-base);
+  color: #fff;
   background: var(--accent-primary);
   border: none;
   border-radius: 8px;

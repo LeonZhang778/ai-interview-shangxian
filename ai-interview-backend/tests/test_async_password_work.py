@@ -2,7 +2,7 @@ import asyncio
 import threading
 import time
 
-from app.services.client.auth import ClientAuthService
+from app.modules.auth.service import ClientAuthService
 from app.core.security import AuthBase
 
 

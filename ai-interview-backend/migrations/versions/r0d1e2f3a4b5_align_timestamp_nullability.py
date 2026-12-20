@@ -11,7 +11,7 @@ BaseModel，声明的是 `nullable=False`。于是：
 
 两种环境形状不同，且可空的那一侧是**真风险** —— 任何显式写入 NULL 的路径都能成功，
 之后所有依赖 created_at 的排序、统计、序列化都会踩到 None。
-这个差异是迁移门禁的列级校验（scripts/check_migration_state.py）发现的。
+这个差异是在迁移与模型结构核对时发现的。
 
 顺带修 interviews.status：模型声明了 server_default='in_progress'，但建表迁移没给默认值。
 status 可空且无默认值时，任何绕过 ORM 的 INSERT 都会写进 NULL，

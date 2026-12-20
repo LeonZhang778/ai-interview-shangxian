@@ -13,7 +13,9 @@ notification.create）都跑在同一个循环上。
 import asyncio
 
 from app.core import async_runner
-from app.schedule.jobs import notification_tasks, report_tasks, resume_tasks
+from app.modules.notification import tasks as notification_tasks
+from app.modules.interview.tasks import report as report_tasks
+from app.modules.resume import tasks as resume_tasks
 
 
 def test_run_async_reuses_same_loop_across_calls():

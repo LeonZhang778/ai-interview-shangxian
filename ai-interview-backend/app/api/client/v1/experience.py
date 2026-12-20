@@ -5,11 +5,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.client.deps import get_current_user
 from app.api.rate_limit import check_ai_rate_limit
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.services.client.experience_service import experience_service
-from app.services.client.interview_service import interview_service
+from app.modules.experience.service import experience_service
+from app.modules.interview.service import interview_service
 
 router = APIRouter()
 
@@ -54,6 +54,7 @@ async def get_experiences(
     position: Optional[str] = Query(None),
     level: Optional[str] = Query(None),
     round: Optional[str] = Query(None),
+    q: Optional[str] = Query(None, description="关键词，匹配标题/公司/岗位"),
     sort: str = Query("latest"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=50),
@@ -65,6 +66,7 @@ async def get_experiences(
         position=position,
         level=level,
         round_=round,
+        q=q,
         sort=sort,
         page=page,
         size=size
@@ -106,11 +108,24 @@ async def submit_experience(
 async def get_my_experiences(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=50),
+    status: Optional[str] = Query(None, description="pending/published/rejected/draft"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     result = await experience_service.get_my_experiences(
-        db=db, user_id=current_user.id, page=page, size=size
+        db=db, user_id=current_user.id, page=page, size=size, status=status
+    )
+    return ApiResponse.success(data=result)
+
+
+@router.delete("/my/submissions/{experience_id}")
+async def delete_my_experience(
+    experience_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await experience_service.delete_my_experience(
+        db=db, user_id=current_user.id, experience_id=experience_id
     )
     return ApiResponse.success(data=result)
 

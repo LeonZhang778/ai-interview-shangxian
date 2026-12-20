@@ -1,11 +1,10 @@
 from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 from typing import Optional
-from app.models.page_view import PageView
+from app.modules.tracking.service import tracking_service
 from app.schemas.response import ApiResponse
-from app.utils.request import get_client_ip
+from app.shared.utils.request import get_client_ip
 import logging
-import httpx
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -35,61 +34,11 @@ async def _save_pageview(
     session_id: Optional[str],
     client_ip: Optional[str],
 ):
-    from app.db.session import async_session
-    country = None
-    province = None
-    # 异步解析地理位置（仅对公网 IP；内网/回环跳过）
-    if client_ip and not _is_private_ip(client_ip):
-        country, province = await _resolve_geo(client_ip)
+    from app.infrastructure.database.session import async_session
     try:
         async with async_session() as db:
-            pv = PageView(
-                page_path=page_path,
-                session_id=session_id,
-                ip=client_ip,
-                country=country,
-                province=province,
+            await tracking_service.save_pageview(
+                db, page_path=page_path, session_id=session_id, client_ip=client_ip,
             )
-            db.add(pv)
-            await db.commit()
-    except Exception as e:
-        logger.warning(f"Failed to save pageview: {e}")
-
-
-def _is_private_ip(ip: str) -> bool:
-    """判断是否为内网/回环地址（无需 geo 解析）"""
-    if not ip:
-        return True
-    try:
-        parts = ip.split(".")
-        if len(parts) != 4:
-            return ":" in ip  # IPv6 本地
-        first = int(parts[0])
-        if first == 10:
-            return True
-        if first == 172 and 16 <= int(parts[1]) <= 31:
-            return True
-        if first == 192 and int(parts[1]) == 168:
-            return True
-        if ip.startswith("127.") or ip.startswith("169.254."):
-            return True
-    except (ValueError, IndexError):
-        pass
-    return False
-
-
-async def _resolve_geo(ip: str):
-    """通过 ip-api.com 解析国家/省份，失败返回 (None, None)"""
-    try:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            res = await client.get(
-                f"http://ip-api.com/json/{ip}",
-                params={"fields": "status,country,regionName,countryCode"},
-            )
-            if res.status_code == 200:
-                data = res.json()
-                if data.get("status") == "success":
-                    return data.get("country"), data.get("regionName")
-    except Exception as e:
-        logger.debug(f"Geo resolve failed for {ip}: {e}")
-    return None, None
+    except Exception as exc:
+        logger.warning("Failed to save pageview (%s)", type(exc).__name__)

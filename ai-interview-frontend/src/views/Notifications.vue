@@ -9,7 +9,7 @@
 
     <div v-if="loading" class="loading-state">加载中...</div>
     <div v-else-if="notifications.length === 0" class="empty-state">
-      <div class="empty-icon"><EmptyIllustration type="bell" /></div>
+      <div class="empty-icon"><img :src="siteIcon('notifications-empty')" class="empty-illustration" alt="" /></div>
       <p>暂无通知</p>
     </div>
 
@@ -49,7 +49,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getNotifications, markRead, markAllRead, deleteNotification } from '../api/notification'
 import BaseIcon from '../components/BaseIcon.vue'
-import EmptyIllustration from '../components/EmptyIllustration.vue'
+import { siteIcon } from '../utils/siteIcons'
 
 const router = useRouter()
 const notifications = ref([])
@@ -147,7 +147,7 @@ onMounted(() => {
   margin-bottom: 20px;
 }
 .page-header h1 {
-  font-family: Inter, sans-serif;
+  font-family: "Noto Sans SC", sans-serif;
   font-size: 24px;
   font-weight: 700;
   color: var(--text-primary);
@@ -181,6 +181,12 @@ onMounted(() => {
   align-items: center;
 }
 .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-illustration {
+  display: block;
+  width: 168px;
+  height: 168px;
+  object-fit: contain;
+}
 .empty-state p { margin: 0; }
 .notification-list { display: flex; flex-direction: column; gap: 8px; }
 .notification-item {

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from .base import BaseModel
@@ -30,6 +30,9 @@ class PublicNoteCollection(BaseModel):
 
 class PublicNoteComment(BaseModel):
     __tablename__ = "public_note_comments"
+    __table_args__ = (
+        Index("ix_public_note_comments_note_parent_created", "note_id", "parent_id", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     note_id = Column(Integer, ForeignKey("learning_notes.id", ondelete="CASCADE"), nullable=False, index=True)

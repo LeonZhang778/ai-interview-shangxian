@@ -1,6 +1,7 @@
-from sqlalchemy import String, Text, Boolean, JSON
+from sqlalchemy import String, Text, Boolean, JSON, Integer, DateTime, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from typing import Optional
+from datetime import datetime
 from .base import BaseModel
 
 
@@ -11,9 +12,16 @@ class AIProvider(BaseModel):
     - API连接信息（base_url, api_key）
     - 可用模型列表（动态获取或手动添加）
     - 额外请求头和选项（JSON存储）
-    - 激活状态（同类型只能有一个激活）
+    - 激活状态与故障转移优先级（同类型可同时激活多个服务商）
     """
     __tablename__ = "ai_providers"
+    __table_args__ = (
+        Index("idx_ai_providers_priority", "priority"),
+        UniqueConstraint(
+            "provider_type", "priority", name="uq_ai_providers_type_priority",
+            deferrable=True, initially="DEFERRED",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
 
@@ -54,13 +62,33 @@ class AIProvider(BaseModel):
         comment="当前选中的模型ID"
     )
 
+    # 故障转移优先级：数字越小越优先，1 为主用，2/3 为备用。
+    priority: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+        comment="故障转移优先级：1=主用，2=备用，3=降级备用",
+    )
+
+    # 最后一次真实调用状态：用于区分配置的主用模型与实际命中的模型。
+    last_called_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, comment="最近一次实际调用时间"
+    )
+    last_call_status: Mapped[Optional[str]] = mapped_column(
+        String(16), nullable=True, comment="最近一次调用结果: success | failed | skipped"
+    )
+    last_call_model: Mapped[Optional[str]] = mapped_column(
+        String(100), nullable=True, comment="最近一次实际调用的模型ID"
+    )
+
     # 状态
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=False,
         nullable=False,
         index=True,
-        comment="是否为当前激活的服务商（同类型只能有一个激活）"
+        comment="是否参与当前服务商故障转移链路"
     )
 
     # 连接测试结果（可选，用于UI显示）

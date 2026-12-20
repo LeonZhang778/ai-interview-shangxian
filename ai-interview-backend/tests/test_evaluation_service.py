@@ -1,10 +1,8 @@
 import pytest
 
-from app.services.client.evaluation_service import (
-    DEFAULT_RUBRIC,
-    InvalidEvaluationError,
-    EvaluationService,
-)
+from app.modules.interview.evaluation import DEFAULT_RUBRIC
+from app.modules.interview.evaluation import InvalidEvaluationError
+from app.modules.interview.evaluation import EvaluationService
 
 
 def _rubric():

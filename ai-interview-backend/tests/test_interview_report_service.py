@@ -8,13 +8,17 @@
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from decimal import Decimal
+from unittest.mock import AsyncMock, Mock, call
+
+import pytest
 
 from app.models.interview import Interview
 from app.models.interview_message import InterviewMessage
-from app.services.client import interview_report_service as report_module
-from app.services.client.ai_service import AIService
-from app.services.client.interview_report_service import interview_report_service
+from app.modules.report import service as report_module
+from app.infrastructure.ai.service import AIService
+from app.modules.report.service import interview_report_service
 
 
 class _ScalarResult:
@@ -58,14 +62,17 @@ class _FakeDb:
             return _ClaimResult(self.claim_succeeds)
         return _ScalarResult(self.messages)
 
+    async def flush(self):
+        return None
+
     async def commit(self):
         self.commits += 1
 
 
 def _stub_side_effects(monkeypatch):
     """报告生成后的两个回流副作用：这里不做断言，只避免它们真的读写数据库。"""
-    from app.services.client import learning_note_service as note_module
-    from app.services.client import weakness_service as weakness_module
+    from app.modules.learning import note_service as note_module
+    from app.modules.interview import weakness as weakness_module
 
     calls = []
 
@@ -290,3 +297,46 @@ def test_module_exposes_constants_used_by_callers():
     assert report_module.STATUS_PENDING == "pending"
     assert report_module.STATUS_FAILED == "failed"
     assert interview_report_service.MANUAL_MIN_INTERVAL_SECONDS < report_module.STALE_SECONDS
+
+
+def test_failed_weakness_write_queues_only_source_ids(monkeypatch):
+    from app.modules.interview.tasks.report import sync_weakness_task
+    from app.modules.interview.weakness import weakness_service
+
+    interview = _completed_interview(report_status="ready")
+    db = _FakeDb(interview)
+    calls = _stub_side_effects(monkeypatch)
+    record = AsyncMock(side_effect=RuntimeError("write failed"))
+    enqueue = Mock()
+    monkeypatch.setattr(weakness_service, "record_from_interview", record)
+    monkeypatch.setattr(sync_weakness_task, "apply_async", enqueue)
+    asyncio.run(interview_report_service._run_post_report_side_effects(db, interview))
+    assert calls == ["note"]
+    record.assert_awaited_once_with(db, 42, 7)
+    enqueue.assert_called_once_with(args=(42, 7), retry=False)
+    assert interview.report_status == "ready"
+
+
+@pytest.mark.parametrize("second_failure", [False, True])
+def test_weakness_broker_failure_retries_in_fresh_session(monkeypatch, second_failure, caplog):
+    from app.infrastructure.database import session
+    from app.modules.interview.tasks.report import sync_weakness_task
+    from app.modules.interview.weakness import weakness_service
+
+    interview = _completed_interview(report_status="ready")
+    db, fresh = _FakeDb(interview), _FakeDb(interview)
+
+    @asynccontextmanager
+    async def new_session():
+        yield fresh
+
+    calls = _stub_side_effects(monkeypatch)
+    record = AsyncMock(side_effect=[RuntimeError(), RuntimeError() if second_failure else None])
+    monkeypatch.setattr(weakness_service, "record_from_interview", record)
+    monkeypatch.setattr(sync_weakness_task, "apply_async", Mock(side_effect=ConnectionError()))
+    monkeypatch.setattr(session, "async_session", new_session)
+    asyncio.run(interview_report_service._run_post_report_side_effects(db, interview))
+    assert calls == ["note"]
+    assert record.await_args_list == [call(db, 42, 7), call(fresh, 42, 7)]
+    assert ("需按用户重建" in caplog.text) == second_failure
+    assert interview.report_status == "ready"

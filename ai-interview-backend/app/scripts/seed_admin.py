@@ -4,7 +4,7 @@
 """
 import asyncio
 from sqlalchemy import select
-from app.db.session import async_session
+from app.infrastructure.database.session import async_session
 from app.models.admin import Admin
 
 

@@ -15,16 +15,20 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = data.access_token
     refreshTokenValue.value = data.refresh_token || ''
     email.value = data.email || ''
-    if (data.id) adminId.value = data.id
-    if (data.role) role.value = data.role
+    adminId.value = data.id || ''
+    role.value = data.role || ''
     localStorage.setItem('admin_token', data.access_token)
     if (data.refresh_token) localStorage.setItem('admin_refresh_token', data.refresh_token)
     localStorage.setItem('admin_email', email.value)
-    if (data.id) localStorage.setItem('admin_id', data.id)
-    if (data.role) localStorage.setItem('admin_role', data.role)
+    localStorage.setItem('admin_id', adminId.value)
+    localStorage.setItem('admin_role', role.value)
   }
 
   function setAdminInfo(info) {
+    if (info.email) {
+      email.value = info.email
+      localStorage.setItem('admin_email', info.email)
+    }
     if (info.id) {
       adminId.value = info.id
       localStorage.setItem('admin_id', info.id)

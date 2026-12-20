@@ -1,12 +1,10 @@
 import asyncio
 import importlib
 
-gap_module = importlib.import_module("app.services.client.interview_gap_service")
-from app.services.client.interview_gap_service import (
-    InterviewGapService,
-    normalize_gap_analysis,
-    normalize_job_description,
-)
+gap_module = importlib.import_module("app.modules.interview.gap_service")
+from app.modules.interview.gap_service import InterviewGapService
+from app.modules.interview.gap_service import normalize_gap_analysis
+from app.modules.interview.gap_service import normalize_job_description
 
 
 def test_normalize_job_description_keeps_content_bounded():

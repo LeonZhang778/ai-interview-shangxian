@@ -11,16 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.client.deps import get_current_user, get_current_user_optional
 from app.api.rate_limit import check_ai_rate_limit
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.models.user import User
 from app.models.learning_note import LearningNote
 from app.models.notebook import Notebook
 from app.schemas.response import ApiResponse
-from app.services.client.document_export_service import DOCX_MEDIA_TYPE, document_export_service
-from app.services.client.learning_note_service import learning_note_service
-from app.services.client.note_interaction_service import note_interaction_service
-from app.services.client.note_recommend_service import note_recommend_service
-from app.utils.file_names import matches_image_signature
+from app.modules.report.document_export import DOCX_MEDIA_TYPE, document_export_service
+from app.modules.learning.practice import AttemptBody, create_attempt, read_attempts, request_evaluation
+from app.modules.learning.mistakes import list_mistakes, mistake_detail
+from app.modules.learning.note_service import learning_note_service
+from app.modules.learning.interaction_service import note_interaction_service
+from app.modules.learning.recommend_service import note_recommend_service
+from app.shared.utils.file_names import matches_image_signature
 from sqlalchemy import select
 
 router = APIRouter()
@@ -130,6 +132,67 @@ async def search_notes(
         note_type=note_type, page=page, size=size, scope=scope,
     )
     return ApiResponse.success(data=result)
+
+
+@router.get("/mistakes")
+async def my_mistakes(
+    source: Literal["all", "auto", "manual"] = "all",
+    keyword: str = Query("", max_length=120),
+    position: str = Query("", max_length=255),
+    sort: Literal["recent", "score"] = "recent",
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    data = await list_mistakes(db, current_user.id, source=source, keyword=keyword,
+                               position=position, sort=sort, page=page, size=size)
+    return ApiResponse.success(data=data)
+
+
+@router.get("/mistakes/{message_id}")
+async def my_mistake_detail(
+    message_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return ApiResponse.success(data=await mistake_detail(db, current_user.id, message_id))
+
+
+@router.post("/mistakes/{message_id}/attempts")
+async def submit_practice(
+    message_id: int, body: AttemptBody,
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    data = await create_attempt(db, current_user.id, message_id, body)
+    return ApiResponse.success(data=data, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/mistakes/{message_id}/attempts")
+async def practice_history(
+    message_id: int, before: Optional[int] = Query(None, gt=0, le=2147483647),
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    data = await read_attempts(db, current_user.id, message_id, before=before)
+    return ApiResponse.success(data=data, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/mistakes/{message_id}/attempts/{attempt_id}")
+async def practice_detail(
+    message_id: int, attempt_id: int,
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    data = await read_attempts(db, current_user.id, message_id, attempt_id=attempt_id)
+    return ApiResponse.success(data=data, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/mistakes/{message_id}/attempts/{attempt_id}/evaluation")
+async def evaluate_practice(
+    message_id: int, attempt_id: int, generation: int = Query(..., ge=0, le=2147483647),
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    data = await request_evaluation(db, current_user.id, message_id, attempt_id, generation)
+    return ApiResponse.success(data=data, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/my")
@@ -263,7 +326,7 @@ async def apply_suggested_tags(
 ):
     """应用 AI 推荐的标签（用户确认后写入笔记）"""
     # 标准化提交的标签，避免前端绕过标准化
-    from app.utils.utils import normalize_tag
+    from app.shared.utils.utils import normalize_tag
     tags = list(dict.fromkeys(
         normalize_tag(t) for t in body.tags if t and t.strip()
     ))[:5]
@@ -420,251 +483,67 @@ async def delete_note(
     return ApiResponse.success(message=result["message"])
 
 
-def _safe_filename(value: str, fallback: str) -> str:
-    """清理下载文件名，避免路径穿越和响应头编码异常。"""
-    cleaned = "".join(
-        char for char in (value or "")
-        if char not in '\\/:*?"<>|' and ord(char) >= 32 and ord(char) != 127
-    ).strip()
-    return cleaned or fallback
-
-
-def _content_disposition(filename: str) -> str:
-    """同时提供 ASCII 回退名和 RFC 5987 UTF-8 文件名。"""
-    ascii_name = "".join(char if ord(char) < 128 else "_" for char in filename)
-    ascii_name = ascii_name.replace('"', "'") or "download"
-    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(filename)}'
-
-
-def _note_markdown(note: LearningNote) -> str:
-    """将笔记转换为可独立阅读的 Markdown。"""
-    updated_at = note.updated_at.strftime("%Y-%m-%d %H:%M") if note.updated_at else "N/A"
-    parts = [f"# {note.title}", ""]
-    if note.tags:
-        parts.extend([f"> 标签: {note.tags}", ""])
-    parts.extend([f"> 更新时间: {updated_at}", "", "---", "", note.content or ""])
-    return "\n".join(parts)
-
-
-async def _collect_notebook_ids(db: AsyncSession, root_id: int, user_id: int) -> tuple[Notebook | None, list[int]]:
-    """校验根笔记本归属，并安全收集其所有子孙笔记本。"""
-    root = await db.get(Notebook, root_id)
-    if not root or root.user_id != user_id:
-        return None, []
-
-    notebook_ids = [root_id]
-    pending = [root_id]
-    visited = {root_id}
-    while pending:
-        result = await db.execute(
-            select(Notebook.id).where(
-                Notebook.user_id == user_id,
-                Notebook.parent_id.in_(pending),
-            )
-        )
-        children = [row[0] for row in result.all() if row[0] not in visited]
-        visited.update(children)
-        notebook_ids.extend(children)
-        pending = children
-    return root, notebook_ids
-
-
 @router.get("/{note_id}/export")
-async def export_single_note(
-    note_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出单个笔记为 Markdown 文件。"""
-    from fastapi.responses import StreamingResponse
+async def export_single_note(note_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    note = await db.get(LearningNote, note_id)
-    if not note or note.user_id != current_user.id:
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    exported = await learning_export_service.single_markdown(db, note_id, current_user.id)
+    if exported is None:
         return ApiResponse.failed(message="笔记不存在", body_code=404, http_code=status.HTTP_404_NOT_FOUND)
-
-    filename = f"{_safe_filename(note.title, f'note_{note_id}')}.md"
-    return StreamingResponse(
-        io.BytesIO(_note_markdown(note).encode("utf-8")),
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": _content_disposition(filename)},
-    )
+    filename, content = exported
+    return StreamingResponse(io.BytesIO(content), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": content_disposition(filename)})
 
 
 @router.get("/{note_id}/export-docx")
-async def export_single_note_docx(
-    note_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出单个笔记为 DOCX 文件。"""
+async def export_single_note_docx(note_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    result = await db.execute(
-        select(LearningNote, Notebook.name)
-        .outerjoin(Notebook, LearningNote.notebook_id == Notebook.id)
-        .where(LearningNote.id == note_id, LearningNote.user_id == current_user.id)
-    )
-    row = result.first()
-    if not row:
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    exported = await learning_export_service.single_docx(db, note_id, current_user.id)
+    if exported is None:
         return ApiResponse.failed(message="笔记不存在", body_code=404, http_code=status.HTTP_404_NOT_FOUND)
-
-    note, notebook_name = row
-    filename = f"{_safe_filename(note.title, f'note_{note_id}')}.docx"
-    return StreamingResponse(
-        io.BytesIO(document_export_service.build_note_docx(note, notebook_name)),
-        media_type=DOCX_MEDIA_TYPE,
-        headers={"Content-Disposition": _content_disposition(filename)},
-    )
-
-
-async def _export_notes_zip(
-    db: AsyncSession,
-    user_id: int,
-    notebook_ids: list[int] | None = None,
-) -> tuple[bytes | None, str | None]:
-    """生成笔记 ZIP，返回二进制内容和空结果错误信息。"""
-    import io
-    import zipfile
-
-    conditions = [LearningNote.user_id == user_id]
-    if notebook_ids is not None:
-        conditions.append(LearningNote.notebook_id.in_(notebook_ids))
-
-    result = await db.execute(
-        select(LearningNote, Notebook.name)
-        .outerjoin(Notebook, LearningNote.notebook_id == Notebook.id)
-        .where(*conditions)
-        .order_by(LearningNote.notebook_id, LearningNote.created_at)
-    )
-    rows = result.all()
-    if not rows:
-        return None, "该笔记本下没有可导出的笔记" if notebook_ids is not None else "没有可导出的笔记"
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
-        used_names: set[str] = set()
-        for note, notebook_name in rows:
-            folder = _safe_filename(notebook_name or "未分类", "未分类")
-            title = _safe_filename(note.title, f"note_{note.id}")
-            filename = f"{folder}/{title}.md"
-            index = 1
-            while filename in used_names:
-                filename = f"{folder}/{title}_{index}.md"
-                index += 1
-            used_names.add(filename)
-            archive.writestr(filename, _note_markdown(note))
-    return buf.getvalue(), None
-
-
-async def _export_notes_docx_zip(
-    db: AsyncSession,
-    user_id: int,
-    notebook_ids: list[int] | None = None,
-) -> tuple[bytes | None, str | None]:
-    """生成 DOCX 笔记 ZIP，返回二进制内容和空结果错误信息。"""
-    conditions = [LearningNote.user_id == user_id]
-    if notebook_ids is not None:
-        conditions.append(LearningNote.notebook_id.in_(notebook_ids))
-
-    result = await db.execute(
-        select(LearningNote, Notebook.name)
-        .outerjoin(Notebook, LearningNote.notebook_id == Notebook.id)
-        .where(*conditions)
-        .order_by(LearningNote.notebook_id, LearningNote.created_at)
-    )
-    rows = result.all()
-    if not rows:
-        return None, "该笔记本下没有可导出的笔记" if notebook_ids is not None else "没有可导出的笔记"
-
-    return document_export_service.build_notes_docx_zip(rows), None
+    filename, content = exported
+    return StreamingResponse(io.BytesIO(content), media_type=DOCX_MEDIA_TYPE, headers={"Content-Disposition": content_disposition(filename)})
 
 
 @router.get("/export/notebook/{notebook_id}")
-async def export_notebook(
-    notebook_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出整个笔记本（含子笔记本）为 ZIP 文件。"""
-    from fastapi.responses import StreamingResponse
+async def export_notebook(notebook_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    root, notebook_ids = await _collect_notebook_ids(db, notebook_id, current_user.id)
-    if not root:
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    filename, content, error = await learning_export_service.notebook_zip(db, notebook_id, current_user.id)
+    if error == "not_found":
         return ApiResponse.failed(message="笔记本不存在", body_code=404, http_code=status.HTTP_404_NOT_FOUND)
-
-    content, error = await _export_notes_zip(db, current_user.id, notebook_ids)
     if error:
         return ApiResponse.failed(message=error, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
-
-    filename = f"{_safe_filename(root.name, f'notebook_{notebook_id}')}.zip"
-    return StreamingResponse(
-        io.BytesIO(content),
-        media_type="application/zip",
-        headers={"Content-Disposition": _content_disposition(filename)},
-    )
+    return StreamingResponse(io.BytesIO(content), media_type="application/zip", headers={"Content-Disposition": content_disposition(filename)})
 
 
 @router.get("/export-docx/notebook/{notebook_id}")
-async def export_notebook_docx(
-    notebook_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出整个笔记本（含子笔记本）为 DOCX ZIP 文件。"""
+async def export_notebook_docx(notebook_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    root, notebook_ids = await _collect_notebook_ids(db, notebook_id, current_user.id)
-    if not root:
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    filename, content, error = await learning_export_service.notebook_zip(db, notebook_id, current_user.id, docx=True)
+    if error == "not_found":
         return ApiResponse.failed(message="笔记本不存在", body_code=404, http_code=status.HTTP_404_NOT_FOUND)
-
-    content, error = await _export_notes_docx_zip(db, current_user.id, notebook_ids)
     if error:
         return ApiResponse.failed(message=error, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
-
-    filename = f"{_safe_filename(root.name, f'notebook_{notebook_id}')}_docx.zip"
-    return StreamingResponse(
-        io.BytesIO(content),
-        media_type="application/zip",
-        headers={"Content-Disposition": _content_disposition(filename)},
-    )
+    return StreamingResponse(io.BytesIO(content), media_type="application/zip", headers={"Content-Disposition": content_disposition(filename)})
 
 
 @router.get("/export/all")
-async def export_all_notes(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出当前用户的全部笔记为 ZIP 文件。"""
-    from fastapi.responses import StreamingResponse
+async def export_all_notes(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    content, error = await _export_notes_zip(db, current_user.id)
-    if error:
-        return ApiResponse.failed(message=error, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
-
-    return StreamingResponse(
-        io.BytesIO(content),
-        media_type="application/zip",
-        headers={"Content-Disposition": _content_disposition("all_notes.zip")},
-    )
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    filename, content = await learning_export_service.all_zip(db, current_user.id)
+    if content is None:
+        return ApiResponse.failed(message=filename, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
+    return StreamingResponse(io.BytesIO(content), media_type="application/zip", headers={"Content-Disposition": content_disposition(filename)})
 
 
 @router.get("/export-docx/all")
-async def export_all_notes_docx(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """导出当前用户的全部笔记为 DOCX ZIP 文件。"""
+async def export_all_notes_docx(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     import io
-
-    content, error = await _export_notes_docx_zip(db, current_user.id)
-    if error:
-        return ApiResponse.failed(message=error, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
-
-    return StreamingResponse(
-        io.BytesIO(content),
-        media_type="application/zip",
-        headers={"Content-Disposition": _content_disposition("all_notes_docx.zip")},
-    )
+    from app.modules.learning.export_service import content_disposition, learning_export_service
+    filename, content = await learning_export_service.all_zip(db, current_user.id, docx=True)
+    if content is None:
+        return ApiResponse.failed(message=filename, body_code=400, http_code=status.HTTP_400_BAD_REQUEST)
+    return StreamingResponse(io.BytesIO(content), media_type="application/zip", headers={"Content-Disposition": content_disposition(filename)})

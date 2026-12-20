@@ -1,41 +1,66 @@
 <template>
   <div class="my-collections-page">
-    <div class="page-header">
-      <h1>我的收藏</h1>
-      <p class="header-desc">管理你收藏的面经，按分组整理更高效</p>
-    </div>
-
     <div class="main-container">
+      <!-- 标题行 -->
+      <header class="page-head">
+        <div class="page-head-text">
+          <h1>我的收藏</h1>
+          <p class="page-head-desc">管理你收藏的面经，按分组整理更高效</p>
+        </div>
+      </header>
+
       <!-- 分组标签栏 -->
-      <div class="group-tabs">
+      <div class="group-tabs" role="tablist" aria-label="按分组筛选收藏">
         <div class="group-tabs-inner">
-          <span
-            class="group-tab"
+          <div
+            class="group-tab group-tab-all"
             :class="{ active: activeGroupId === null }"
+            role="tab"
+            :aria-selected="activeGroupId === null"
+            tabindex="0"
             @click="switchGroup(null)"
+            @keydown.enter.prevent="switchGroup(null)"
+            @keydown.space.prevent="switchGroup(null)"
           >
-            全部
+            <span class="group-tab-label">全部</span>
             <span class="group-count">{{ totalCount }}</span>
-          </span>
-          <span
+          </div>
+
+          <div
             class="group-tab"
-            :class="{ active: activeGroupId === 0 }"
-            @click="switchGroup(0)"
+            :class="{ active: activeGroupId === 0, 'is-zero': ungroupedCount === 0 }"
+            role="tab"
+            :aria-selected="activeGroupId === 0"
+            :aria-disabled="ungroupedCount === 0 ? 'true' : undefined"
+            :tabindex="ungroupedCount === 0 && activeGroupId !== 0 ? -1 : 0"
+            @click="switchGroup(0, ungroupedCount)"
+            @keydown.enter.prevent="switchGroup(0, ungroupedCount)"
+            @keydown.space.prevent="switchGroup(0, ungroupedCount)"
           >
-            未分组
+            <span class="group-tab-label">未分组</span>
             <span class="group-count">{{ ungroupedCount }}</span>
-          </span>
-          <span
+          </div>
+
+          <div
             v-for="g in groups"
             :key="g.id"
             class="group-tab"
-            :class="{ active: activeGroupId === g.id }"
-            @click="switchGroup(g.id)"
+            :class="{ active: activeGroupId === g.id, 'is-zero': g.count === 0 }"
+            role="tab"
+            :aria-selected="activeGroupId === g.id"
+            :aria-disabled="g.count === 0 ? 'true' : undefined"
+            :tabindex="g.count === 0 && activeGroupId !== g.id ? -1 : 0"
+            @click="switchGroup(g.id, g.count)"
+            @keydown.enter.prevent="switchGroup(g.id, g.count)"
+            @keydown.space.prevent="switchGroup(g.id, g.count)"
           >
             <template v-if="editingGroupId === g.id">
               <input
                 v-model="editingName"
                 class="group-name-input"
+                aria-label="重命名分组"
+                @click.stop
+                @keydown.stop
                 @blur="saveGroupName(g.id)"
                 @keyup.enter="saveGroupName(g.id)"
                 @keyup.escape="cancelEditGroup"
@@ -44,101 +69,154 @@
               />
             </template>
             <template v-else>
-              {{ g.name }}
+              <span class="group-tab-label">{{ g.name }}</span>
               <span class="group-count">{{ g.count }}</span>
-              <span class="group-actions" @click.stop>
-                <span class="group-action" @click="startEditGroup(g)" title="重命名"><BaseIcon name="pencil" :size="14" /></span>
-                <span class="group-action" @click="confirmDeleteGroup(g)" title="删除"><BaseIcon name="trash" :size="14" /></span>
+              <span class="group-actions" @click.stop @keydown.stop>
+                <button
+                  type="button"
+                  class="group-action"
+                  :aria-label="`重命名分组：${g.name}`"
+                  title="重命名"
+                  @click.stop="startEditGroup(g)"
+                ><BaseIcon name="pencil" :size="14" /></button>
+                <button
+                  type="button"
+                  class="group-action"
+                  :aria-label="`删除分组：${g.name}`"
+                  title="删除"
+                  @click.stop="confirmDeleteGroup(g)"
+                ><BaseIcon name="trash" :size="14" /></button>
               </span>
             </template>
-          </span>
-          <span class="group-tab group-add" @click="showAddGroup = true" v-if="!showAddGroup">
-            + 新建分组
-          </span>
-          <span class="group-tab group-add-input" v-else>
+          </div>
+
+          <button
+            v-if="!showAddGroup"
+            type="button"
+            class="group-tab group-add"
+            @click="showAddGroup = true"
+          >+ 新建分组</button>
+          <div class="group-tab group-add-input" v-else>
             <input
               v-model="newGroupName"
               class="group-name-input"
               placeholder="分组名称"
+              aria-label="新分组名称"
+              @keydown.stop
               @blur="handleAddGroupBlur"
               @keyup.enter="createGroup"
               @keyup.escape="cancelAddGroup"
               ref="addGroupInput"
               maxlength="20"
             />
-          </span>
+          </div>
         </div>
       </div>
 
       <!-- 收藏列表 -->
-      <div v-if="loading" class="loading-state">加载中...</div>
+      <div v-if="loading" class="loading-state" role="status">加载中…</div>
 
-      <div v-else-if="collections.length === 0" class="empty-state">
-        <div class="empty-icon"><EmptyIllustration type="star" /></div>
-        <p>还没有收藏面经</p>
-        <router-link to="/experiences" class="btn-browse">去逛逛</router-link>
-      </div>
+      <!-- 空态：用共享 EmptyState，插画/文案/按钮同中轴 -->
+      <EmptyState
+        v-else-if="collections.length === 0 && activeGroupId === null"
+        illustration="star"
+        title="还没有收藏面经"
+        description="在面经详情页点击「收藏」，就能在这里按分组整理你的面经。"
+        primary-label="去面经广场看看"
+        primary-to="/experiences"
+        secondary-label="投稿面经"
+        secondary-to="/experiences/submit"
+      />
 
-      <div v-else class="collections-grid">
-        <div
-          v-for="item in collections"
-          :key="item.experience.id"
-          class="collection-card"
-        >
-          <div class="card-top">
-            <router-link :to="`/experiences/${item.experience.id}`" class="card-title">
-              {{ item.experience.title }}
-            </router-link>
-            <div class="card-meta">
-              <span class="meta-company">{{ item.experience.company }}</span>
-              <span class="meta-position">{{ item.experience.position }}</span>
-            </div>
-            <p class="card-summary" v-if="item.experience.summary">{{ item.experience.summary }}</p>
-            <div class="card-tags" v-if="item.experience.tags?.length">
-              <span v-for="tag in item.experience.tags" :key="tag" class="tag">{{ tag }}</span>
-            </div>
-          </div>
-          <div class="card-bottom">
-            <div class="card-stats">
-              <span><BaseIcon name="eye" :size="14" /> {{ item.experience.view_count }}</span>
-              <span><BaseIcon name="thumbs-up" :size="14" /> {{ item.experience.like_count }}</span>
-              <span><BaseIcon name="star-fill" :size="14" /> {{ item.experience.collect_count }}</span>
-            </div>
-            <div class="card-group-move">
-              <select
-                :value="item.group_id || ''"
-                @change="handleMove(item.experience.id, $event.target.value)"
-                class="group-select"
-              >
-                <option value="">未分组</option>
-                <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-              </select>
-            </div>
-          </div>
+      <!-- 空态：某个分组里已经没有收藏了 -->
+      <EmptyState
+        v-else-if="collections.length === 0"
+        illustration="star"
+        title="这个分组还没有收藏"
+        description="在面经详情页点击「收藏」，再把收藏移动到该分组，就能在这里看到。"
+        primary-label="查看全部收藏"
+        @primary="switchGroup(null)"
+      />
+
+      <template v-else>
+        <div class="list-toolbar">
+          <p class="list-count" aria-live="polite">共 {{ totalCount }} 篇收藏</p>
         </div>
-      </div>
 
-      <!-- 分页 -->
-      <div v-if="totalPages > 1" class="pagination">
-        <button
-          class="page-btn"
-          :disabled="currentPage <= 1"
-          @click="changePage(currentPage - 1)"
-        >上一页</button>
-        <span class="page-info">{{ currentPage }} / {{ totalPages }}</span>
-        <button
-          class="page-btn"
-          :disabled="currentPage >= totalPages"
-          @click="changePage(currentPage + 1)"
-        >下一页</button>
-      </div>
+        <div class="collections-grid">
+          <article
+            v-for="item in collections"
+            :key="item.experience.id"
+            class="collection-card"
+          >
+            <div class="card-top">
+              <h3 class="card-title">
+                <router-link :to="`/experiences/${item.experience.id}`" class="card-title-link">
+                  {{ item.experience.title }}
+                </router-link>
+              </h3>
+              <div class="card-meta">
+                <span class="meta-company">{{ item.experience.company }}</span>
+                <span class="meta-position">{{ item.experience.position }}</span>
+              </div>
+              <p class="card-summary" v-if="item.experience.summary">{{ item.experience.summary }}</p>
+              <div class="card-tags" v-if="item.experience.tags?.length">
+                <ArticleTag
+                  v-for="tag in item.experience.tags"
+                  :key="tag"
+                  :label="tag"
+                  semantic="topic"
+                />
+              </div>
+            </div>
+
+            <div class="card-bottom">
+              <div class="card-stats">
+                <span class="stat-item"><BaseIcon name="eye" :size="14" class="stat-icon" /> 阅读 {{ num(item.experience.view_count) }}</span>
+                <span class="stat-item"><BaseIcon name="thumbs-up" :size="14" class="stat-icon" /> 点赞 {{ num(item.experience.like_count) }}</span>
+                <span class="stat-item"><BaseIcon name="star" :size="14" class="stat-icon" /> 收藏 {{ num(item.experience.collect_count) }}</span>
+              </div>
+              <div class="card-group-move">
+                <label class="group-select-label" :for="`group-select-${item.experience.id}`">移动到</label>
+                <select
+                  :id="`group-select-${item.experience.id}`"
+                  :value="item.group_id || ''"
+                  @change="handleMove(item.experience.id, $event.target.value)"
+                  class="group-select"
+                  :aria-label="`移动到分组：${item.experience.title}`"
+                >
+                  <option value="">未分组</option>
+                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+                </select>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- 分页 -->
+        <div v-if="totalPages > 1" class="pagination">
+          <button
+            class="page-btn"
+            :disabled="currentPage <= 1 || loading"
+            @click="changePage(currentPage - 1)"
+          >上一页</button>
+          <span class="page-info" aria-live="polite">{{ currentPage }} / {{ totalPages }}</span>
+          <button
+            class="page-btn"
+            :disabled="currentPage >= totalPages || loading"
+            @click="changePage(currentPage + 1)"
+          >下一页</button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, nextTick, computed } from 'vue'
-import EmptyIllustration from '../components/EmptyIllustration.vue'
+import BaseIcon from '../components/BaseIcon.vue'
+import ArticleTag from '../components/ArticleTag.vue'
+import EmptyState from '../components/EmptyState.vue'
 import {
   getMyCollections,
   getCollectionGroups,
@@ -165,6 +243,13 @@ const editInput = ref(null)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize)))
 
+/** 统计数字缺失时显示 —，避免出现 undefined / NaN */
+function num(value) {
+  if (value === null || value === undefined || value === '') return '—'
+  const n = Number(value)
+  return Number.isFinite(n) ? n : '—'
+}
+
 async function loadData() {
   loading.value = true
   try {
@@ -187,7 +272,13 @@ async function loadData() {
   }
 }
 
-function switchGroup(groupId) {
+/**
+ * 切换分组。
+ * count 传入分组条数：为 0 的 tab 已标 aria-disabled 并视觉弱化，点了也不切换，
+ * 避免用户点进空分组后一脸茫然。
+ */
+function switchGroup(groupId, count) {
+  if (count === 0 && groupId !== null && activeGroupId.value !== groupId) return
   activeGroupId.value = groupId
   currentPage.value = 1
   loadData()
@@ -278,230 +369,402 @@ onMounted(loadData)
 <style scoped>
 .my-collections-page {
   min-height: 100vh;
-  padding-bottom: 60px;
+  padding: 32px 0 60px;
 }
-.page-header {
-  text-align: center;
-  padding: 40px 20px 20px;
-}
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
 
-  background-clip: text;
-  margin-bottom: 8px;
-}
-.header-desc {
-  font-size: 14px;
-  color: var(--text-muted);
-}
+/* 容器宽度统一 960 */
 .main-container {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 0 20px;
+  max-width: 960px;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+/* 标题行 */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.page-head-text h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.page-head-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* 分组标签 */
 .group-tabs {
-  margin-bottom: 24px;
+  margin-bottom: 14px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+
 .group-tabs-inner {
   display: flex;
   gap: 8px;
-  padding: 4px 0;
+  padding: 2px 0;
   min-width: max-content;
 }
+
 .group-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-muted);
-  background: var(--bg-card);
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-default);
-  cursor: pointer;
-  transition: all 0.2s;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
   white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background .12s, border-color .12s, color .12s;
 }
+
 .group-tab:hover {
-  background: var(--bg-hover);
   border-color: var(--border-hover);
+  background: var(--bg-hover);
 }
+
+.group-tab:focus-visible {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* 选中态统一：实心强调色 + 白字（与 ArticleTag filter 一致） */
 .group-tab.active {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
-  color: var(--bg-base);
+  color: var(--on-accent);
+  font-weight: 600;
 }
+
+.group-tab.active:hover {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+
+/* 计数为 0 的分组：弱化 + 不可切换 */
+.group-tab.is-zero:not(.active) {
+  color: var(--text-dim);
+  border-style: dashed;
+  cursor: default;
+}
+
+.group-tab.is-zero:not(.active):hover {
+  background: var(--bg-card);
+  border-color: var(--border-default);
+}
+
 .group-count {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 8px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
   background: var(--bg-hover);
   color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 18px;
 }
+
+/* 实心强调色 tab 内的计数：透明底 + currentColor 描边，深浅主题都达标 */
 .group-tab.active .group-count {
-  background: var(--bg-base);
-  color: var(--accent-primary);
+  background: transparent;
+  border: 1px solid currentColor;
+  color: var(--on-accent);
 }
+
+/* 全部：主计数，数字略强一档 */
+.group-tab-all .group-count {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.group-tab-all.active .group-count {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: var(--on-accent);
+}
+
+.group-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
 .group-actions {
   display: inline-flex;
   gap: 2px;
-  margin-left: 4px;
+  margin-left: 2px;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity .12s;
 }
-.group-tab:hover .group-actions {
+
+.group-tab:hover .group-actions,
+.group-tab:focus-within .group-actions {
   opacity: 1;
 }
+
 .group-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: currentColor;
   cursor: pointer;
-  font-size: 12px;
-  padding: 2px;
-  border-radius: 4px;
-  transition: background 0.2s;
+  transition: background .12s;
 }
+
 .group-action:hover {
   background: var(--bg-hover);
 }
+
+.group-tab.active .group-action:hover {
+  background: transparent;
+  opacity: .8;
+}
+
+.group-action:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
 .group-add {
   border-style: dashed;
   color: var(--text-muted);
 }
+
 .group-add:hover {
   color: var(--accent-primary);
   border-color: var(--accent-primary);
-}
-.group-name-input {
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--text-primary);
-  font-size: 13px;
-  width: 80px;
-  padding: 0;
+  background: var(--bg-card);
 }
 
-/* 空状态 */
-.empty-state {
-  text-align: center;
-  padding: 80px 20px;
+.group-add-input {
+  padding: 0 10px;
+}
+
+.group-name-input {
+  width: 88px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.group-name-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-radius: 2px;
+}
+
+.group-tab.active .group-name-input {
+  color: var(--on-accent);
+}
+
+/* 计数行 */
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.list-count {
+  margin: 0;
+  font-size: 13px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
-.empty-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
-}
-.btn-browse {
-  display: inline-block;
-  margin-top: 16px;
-  padding: 10px 24px;
-  background: var(--accent-primary); color: var(--bg-base);
-  border-radius: 8px;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-}
+
+/* 加载态 */
 .loading-state {
+  padding: 64px 20px;
   text-align: center;
-  padding: 60px;
   color: var(--text-muted);
+  font-size: 14px;
 }
 
 /* 收藏卡片 */
 .collections-grid {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
+
 .collection-card {
-  background: var(--bg-card);
+  padding: 18px 20px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
-  padding: 16px;
-  transition: all 0.2s;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  transition: border-color .12s, box-shadow .12s;
 }
+
 .collection-card:hover {
   border-color: var(--border-hover);
-  background: var(--bg-hover);
+  box-shadow: var(--shadow-sm);
 }
+
+/* 整卡内任一可聚焦元素聚焦时给可见外框 */
+.collection-card:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.card-top {
+  margin-bottom: 10px;
+}
+
 .card-title {
-  font-size: 16px;
-  font-weight: 600;
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
   color: var(--text-primary);
+}
+
+.card-title-link {
+  color: inherit;
   text-decoration: none;
-  display: block;
-  margin-bottom: 8px;
 }
-.card-title:hover {
+
+.card-title-link:hover {
   color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
+
+.card-title-link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 .card-meta {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 8px;
 }
-.meta-company, .meta-position {
-  font-size: 12px;
+
+.meta-company,
+.meta-position {
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-hover);
   color: var(--accent-primary);
+  font-size: 12px;
 }
+
 .meta-position {
   background: var(--bg-hover);
   color: var(--text-secondary);
 }
+
 .card-summary {
+  margin: 0 0 8px;
   font-size: 13px;
-  color: var(--text-muted);
   line-height: 1.6;
-  margin-bottom: 8px;
+  color: var(--text-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
 .card-tags {
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 4px;
 }
-.tag {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--bg-hover);
-  color: var(--text-muted);
-}
+
 .card-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 8px;
   border-top: 1px solid var(--border-default);
 }
+
+/* 统计口径与 01 列表一致：图标 + 文字，数字用等宽数位 */
 .card-stats {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-group-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-select-label {
   font-size: 12px;
   color: var(--text-muted);
 }
+
 .group-select {
-  background: var(--bg-input);
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
   color: var(--text-secondary);
+  font-family: inherit;
   font-size: 12px;
-  padding: 4px 8px;
   outline: none;
   cursor: pointer;
+  transition: border-color .12s;
 }
+
+.group-select:hover {
+  border-color: var(--border-hover);
+}
+
+.group-select:focus-visible {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .group-select option {
   background: var(--bg-input);
   color: var(--text-primary);
@@ -515,26 +778,48 @@ onMounted(loadData)
   gap: 16px;
   margin-top: 24px;
 }
+
 .page-btn {
-  padding: 8px 20px;
-  background: var(--bg-card);
+  min-height: 36px;
+  padding: 0 18px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
   color: var(--text-secondary);
+  font-family: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background .12s, border-color .12s;
 }
+
 .page-btn:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--border-hover);
 }
+
+.page-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 .page-btn:disabled {
-  opacity: 0.4;
+  opacity: .4;
   cursor: not-allowed;
 }
+
 .page-info {
   font-size: 13px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .card-bottom {
+    align-items: flex-start;
+  }
+
+  .list-toolbar {
+    justify-content: flex-start;
+  }
 }
 </style>

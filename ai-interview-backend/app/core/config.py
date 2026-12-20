@@ -1,5 +1,5 @@
-from pydantic import model_validator
-from pydantic_settings import BaseSettings
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 被视为「未配置」的占位密钥集合。生产环境命中其一即拒绝启动。
 # 背景：config.py 曾长期以 "your-secret-key-change-in-production" 作为默认值，
@@ -23,6 +23,10 @@ MIN_SECRET_KEY_LENGTH = 32
 class Settings(BaseSettings):
     # 环境配置
     ENV: str = "development"  # 默认值为 "development"
+
+    # 部署脚本将镜像与静态资源目录一并持久化到 Compose 共用的 .env。
+    BACKEND_IMAGE: str = ""
+    RELEASE_STATIC_ROOT: str = ""
 
     # 基础配置
     PROJECT_NAME: str = "FastAPI Template"
@@ -118,6 +122,11 @@ class Settings(BaseSettings):
     AI_RETRY_MIN_WAIT: int = 1
     AI_RETRY_MAX_WAIT: int = 10
 
+    # 分布式 AI 熔断器，可通过环境变量调整，无需数据库迁移。
+    CIRCUIT_BREAKER_FAILURE_THRESHOLD: int = Field(default=5, ge=1)
+    CIRCUIT_BREAKER_RECOVERY_TIMEOUT: int = Field(default=60, ge=1)
+    CIRCUIT_BREAKER_HALF_OPEN_MAX_CALLS: int = Field(default=3, ge=1)
+
     # 会话记忆压缩阈值：对话历史超过该条数时，对较早部分做 LLM 摘要压缩以控制 token
     AI_MEMORY_SUMMARY_THRESHOLD: int = 8
 
@@ -174,9 +183,7 @@ class Settings(BaseSettings):
     MEDIA_CELERY_QUEUE: str = "media_tasks"
     MEDIA_WORKER_CONCURRENCY: int = 2
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"  # 可选，指定编码
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @model_validator(mode="after")
     def _apply_grok_environment_overrides(self):

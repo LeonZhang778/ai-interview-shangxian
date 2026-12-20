@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
 from app.api.rate_limit import check_heavy_ai_rate_limit
-from app.services.client.resume_service import resume_service
+from app.modules.resume.service import resume_service
 from app.schemas.response import ApiResponse
 from app.models.user import User
-from app.exceptions.http_exceptions import ValidationError
+from app.shared.exceptions.http import ValidationError
 
 router = APIRouter()
 
@@ -59,6 +59,28 @@ async def get_resume(
 ):
     """获取简历详情（含解析内容和分析报告）"""
     result = await resume_service.get_resume(db, resume_id, current_user.id)
+    return ApiResponse.success(data=result)
+
+
+@router.delete("/{resume_id}")
+async def delete_resume(
+    resume_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """删除当前用户的一份历史简历。"""
+    result = await resume_service.delete_resume(db, resume_id, current_user.id)
+    return ApiResponse.success(data=result)
+
+
+@router.post("/{resume_id}/retry")
+async def retry_resume_parse(
+    resume_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retry a failed parse for a resume owned by the current user."""
+    result = await resume_service.retry_parse_resume(db, resume_id, current_user.id)
     return ApiResponse.success(data=result)
 
 

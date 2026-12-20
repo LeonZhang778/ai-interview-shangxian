@@ -1,24 +1,20 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from app.utils import utils
-from app.db.session import get_db
-from app.api.backoffice.deps import get_current_admin
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.infrastructure.database.session import get_db
+from app.api.backoffice.deps import require_superadmin
+from app.shared.audit import log_audit
 from app.models.admin import Admin
-from app.exceptions.http_exceptions import APIException
-from app.schemas.response import ApiResponse
+from app.shared.exceptions.http import APIException
 
 router = APIRouter()
 
 
 @router.get("/temporary-credentials")
 async def get_temporary_credentials(
-    db: Session = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
+    db: AsyncSession = Depends(get_db),
+    current_admin: Admin = Depends(require_superadmin)
 ):
     """获取S3临时访问凭证"""
-    try:
-        temporary_credentials = utils.get_temporary_credentials()
-        return ApiResponse.success(data=temporary_credentials)
-    except Exception as e:
-        raise APIException(status_code=500, message=str(e))
-
+    await log_audit(db, current_admin.id, "request", "storage_credentials")
+    # This endpoint has no configured, scoped issuance flow. Never return raw storage secrets.
+    raise APIException(status_code=503, message="Storage credential issuance is unavailable")

@@ -11,15 +11,16 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.backoffice.deps import get_current_admin
-from app.common.audit import log_audit
-from app.core.celery_app import celery_app
-from app.db.session import get_db
-from app.exceptions.http_exceptions import APIException, NotFoundError
+from app.api.backoffice.deps import require_superadmin
+from app.shared.audit import log_audit
+from app.workers.celery_app import celery_app
+from app.infrastructure.database.session import get_db
+from app.shared.exceptions.http import APIException, NotFoundError
 from app.models.admin import Admin
 from app.models.media_tool import MediaFile, MediaTask
 from app.schemas.response import ApiResponse
-from app.services.media import MediaEventRepository, MediaFileRepository, MediaTaskRepository
+from app.modules.media import MediaEventRepository, MediaFileRepository, MediaTaskRepository
+from app.modules.media.task_service import media_task_service
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,7 @@ async def list_media_tasks_admin(
     tool_code: Optional[str] = Query(None),
     user_id: Optional[int] = Query(None, ge=1),
     db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     """管理员查询媒体任务列表。"""
     result = await MediaTaskRepository.list_admin(
@@ -99,6 +100,7 @@ async def list_media_tasks_admin(
         user_id=user_id,
     )
     items = [await _serialize_admin_task(db, task) for task in result["items"]]
+    await log_audit(db, current_admin.id, "list", "media_task")
     return ApiResponse.success(
         data={
             "items": items,
@@ -111,87 +113,13 @@ async def list_media_tasks_admin(
 
 
 @router.post("/{task_id}/retry")
-async def retry_media_task_admin(
-    task_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin),
-):
-    """管理员重试失败媒体任务。"""
-    task = await MediaTaskRepository.retry_task_admin(db, task_id)
-    try:
-        from app.schedule.jobs.media_tasks import process_media_task
-
-        celery_result = process_media_task.delay(task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="pending",
-            celery_task_id=celery_result.id,
-        )
-        task.celery_task_id = celery_result.id
-    except Exception as exc:
-        logger.exception("后台媒体任务重试提交失败: task_id=%s", task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="failed",
-            error_code="CELERY_SUBMIT_FAILED",
-            error_message="后台任务重新提交失败，请稍后重试",
-        )
-        raise APIException(code=10503, message="后台任务重新提交失败，请稍后重试", status_code=503) from exc
-
-    await MediaEventRepository.create(
-        db=db,
-        task_id=task.id,
-        user_id=task.user_id,
-        event_name="task_admin_retry",
-        payload_json={"admin_id": current_admin.id, "retry_count": task.retry_count},
-    )
-    await log_audit(
-        db,
-        current_admin.id,
-        "retry",
-        "media_task",
-        task.id,
-        f"重试媒体任务: task_id={task.id}, user_id={task.user_id}",
-    )
-    return ApiResponse.success(
-        data={"task_id": task.id, "status": task.status, "retry_count": task.retry_count},
-        message="任务已重新提交",
-    )
+async def retry_media_task_admin(task_id: int, db: AsyncSession = Depends(get_db), current_admin: Admin = Depends(require_superadmin)):
+    from app.modules.media.tasks import process_media_task
+    data = await media_task_service.retry_admin(db, task_id, current_admin.id, celery_app, process_media_task)
+    return ApiResponse.success(data=data, message="任务已重新提交")
 
 
 @router.post("/{task_id}/terminate")
-async def terminate_media_task_admin(
-    task_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin),
-):
-    """管理员终止 pending/processing 媒体任务。"""
-    task = await MediaTaskRepository.get_by_id_admin(db, task_id)
-    if not task:
-        raise NotFoundError(message="任务不存在")
-    celery_task_id = task.celery_task_id
-    if celery_task_id:
-        try:
-            celery_app.control.revoke(celery_task_id, terminate=True, signal="SIGTERM")
-        except Exception:
-            logger.warning("Celery revoke 失败，将仅标记任务为 cancelled: task_id=%s", task.id, exc_info=True)
-
-    task = await MediaTaskRepository.terminate_task_admin(db, task_id)
-    await MediaEventRepository.create(
-        db=db,
-        task_id=task.id,
-        user_id=task.user_id,
-        event_name="task_admin_terminated",
-        payload_json={"admin_id": current_admin.id, "celery_task_id": celery_task_id},
-    )
-    await log_audit(
-        db,
-        current_admin.id,
-        "terminate",
-        "media_task",
-        task.id,
-        f"终止媒体任务: task_id={task.id}, user_id={task.user_id}",
-    )
-    return ApiResponse.success(data={"task_id": task.id, "status": task.status}, message="任务已终止")
+async def terminate_media_task_admin(task_id: int, db: AsyncSession = Depends(get_db), current_admin: Admin = Depends(require_superadmin)):
+    await media_task_service.terminate_admin(db, task_id, current_admin.id, celery_app)
+    return ApiResponse.success(message="任务已终止")

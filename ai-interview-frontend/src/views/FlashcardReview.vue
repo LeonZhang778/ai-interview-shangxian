@@ -217,12 +217,12 @@ onMounted(loadData)
   padding: 4px 10px;
 }
 .error-message {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   background: rgba(128, 128, 128, 0.14);
   border: 1px solid rgba(128, 128, 128, 0.3);
 }
 .success-message {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   background: rgba(163, 163, 163, 0.14);
   border: 1px solid rgba(163, 163, 163, 0.3);
 }
@@ -262,7 +262,7 @@ onMounted(loadData)
   justify-content: center;
   margin-bottom: 14px;
   border-radius: 50%;
-  color: #A3A3A3;
+  color: var(--text-secondary);
   border: 1px solid rgba(163, 163, 163, 0.3);
   background: rgba(163, 163, 163, 0.12);
   font-size: 24px;

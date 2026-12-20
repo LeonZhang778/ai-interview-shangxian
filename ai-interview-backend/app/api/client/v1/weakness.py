@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.client.deps import get_current_user
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.services.client.weakness_service import weakness_service
+from app.modules.interview.weakness import weakness_service
 
 router = APIRouter()
 

@@ -5,7 +5,6 @@ bleach==6.2.0
 amqp==5.3.1
 annotated-types==0.7.0
 anyio==4.9.0
-apscheduler==3.11.0
 billiard==4.2.1
 boto3==1.37.34
 botocore==1.37.34
@@ -56,6 +55,7 @@ tzdata==2025.2
 tzlocal==5.3.1
 urllib3==2.4.0
 uvicorn==0.34.1
+websockets==15.0.1
 vine==5.1.0
 wcwidth==0.2.13
 openai==1.82.0

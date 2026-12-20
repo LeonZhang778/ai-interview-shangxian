@@ -1,0 +1,1 @@
+"""Business-agnostic utility boundary."""

@@ -9,12 +9,12 @@ from botocore.exceptions import ClientError
 import os
 import tempfile
 import mimetypes
-from PyPDF2 import PdfReader
+import pdfplumber
 import pandas as pd
 import csv
 from pydantic import BaseModel
 from ..core.config import settings
-from app.exceptions.http_exceptions import APIException
+from app.shared.exceptions.http import APIException
 import bleach
 import time
 
@@ -165,14 +165,8 @@ def extract_pdf_text(file_path: str) -> str:
     从 PDF 文件中提取文本内容
     """
     try:
-        reader = PdfReader(file_path)
-        text_content = []
-
-        # 遍历每一页并提取文本
-        for page in reader.pages:
-            text_content.append(page.extract_text())
-
-        return "\n".join(text_content)
+        with pdfplumber.open(file_path) as pdf:
+            return "\n".join(page.extract_text() or "" for page in pdf.pages)
     except Exception as e:
         raise APIException(
             status_code=400,
@@ -261,44 +255,6 @@ def validate_remote_url(url: str) -> bool:
         raise APIException(
             status_code=400,
             message=f"远程 URL 验证失败: {str(e)}"
-        )
-
-
-def get_temporary_credentials() -> Dict:
-    """
-    获取AWS S3的临时访问凭证
-
-    Returns:
-        Dict: 包含临时凭证的字典，包括access key, secret key和session token
-    """
-    # 如果是中国区域，需要指定 endpoint_url
-    region = settings.AWS_REGION
-    endpoint_url = None
-    if region.startswith('cn-'):
-        endpoint_url = f"https://sts.{region}.amazonaws.com.cn"
-    sts_client = boto3.client(
-        'sts',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=region,
-        endpoint_url=endpoint_url
-    )
-
-    try:
-        response = sts_client.get_session_token(
-            DurationSeconds=3600  # 凭证有效期1小时
-        )
-
-        return {
-            'key': response['Credentials']['AccessKeyId'],
-            'secret': response['Credentials']['SecretAccessKey'],
-            'token': response['Credentials']['SessionToken']
-        }
-
-    except Exception as e:
-        raise APIException(
-            status_code=500,
-            message=f"获取临时凭证失败: {str(e)}"
         )
 
 

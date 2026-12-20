@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="note-detail-page">
     <div v-if="loading" class="loading-state">加载中...</div>
 
@@ -88,7 +88,7 @@
             {{ exportStatus === 'loading' ? '导出中...' : '导出 Word' }}
           </button>
           <button class="btn-edit" @click="goEdit"><BaseIcon name="pencil" :size="14" /> 编辑</button>
-          <button class="btn-delete" @click="handleDelete"><BaseIcon name="trash" :size="14" /> 删除</button>
+          <button class="btn-delete" :disabled="deleting" @click="handleDelete"><BaseIcon name="trash" :size="14" /> 删除</button>
         </div>
       </div>
       <p v-if="flashcardMessage" class="action-tip">{{ flashcardMessage }}</p>
@@ -256,6 +256,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const note = ref(null)
+const deleting = ref(false)
+let disposed = false
 const loading = ref(true)
 const summary = ref('')
 const keyPoints = ref([])
@@ -328,12 +330,14 @@ async function handleExportWord() {
 }
 
 async function handleDelete() {
-  if (!confirm('确定删除这篇笔记？此操作不可撤销。')) return
+  if (deleting.value || !confirm('确定删除这篇笔记？此操作不可撤销。')) return
+  deleting.value = true
   try {
     await deleteNote(note.value.id)
     router.push('/learning-notes')
   } catch (e) {
     console.error(e)
+    deleting.value = false
     alert('删除失败，请重试')
   }
 }
@@ -351,13 +355,15 @@ async function loadData() {
     // bytemd Viewer 异步渲染，双重等待确保 DOM 就绪
     await nextTick()
     await buildTocWithRetry()
+    // 等待正文渲染期间，用户可能已删除笔记或离开详情页。
+    if (disposed || deleting.value) return
     await Promise.all([
       loadRelatedNotes(),
       loadCommentsIfPublic(),
       loadInteractionIfLoggedIn(),
     ])
     // 如果笔记有内容但无摘要，且是所有者，自动触发 AI 摘要生成
-    if (data.is_owner && data.content && data.content.trim() && !data.summary) {
+    if (data.is_owner && data.content && data.content.trim() && !summary.value) {
       regenerateSummary()
     }
   } catch (e) {
@@ -472,7 +478,7 @@ async function handleGenerateFlashcards() {
 
 // 生成或重新生成 AI 摘要（force=true 覆盖缓存）
 async function regenerateSummary() {
-  if (!note.value?.id) return
+  if (disposed || deleting.value || summaryLoading.value || !note.value?.id) return
   summaryLoading.value = true
   try {
     const res = await generateSummary(note.value.id, true)
@@ -531,6 +537,7 @@ function buildToc() {
 async function buildTocWithRetry(tries = 10, interval = 200) {
   for (let i = 0; i < tries; i += 1) {
     await nextTick()
+    if (disposed || deleting.value) return
     const body = document.querySelector('.note-body')
     if (body && body.querySelectorAll('h1, h2, h3, h4').length > 1) {
       buildToc()
@@ -564,7 +571,10 @@ function onScroll() {
 }
 
 onMounted(loadData)
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
+onUnmounted(() => {
+  disposed = true
+  window.removeEventListener('scroll', onScroll)
+})
 </script>
 
 <style scoped>
@@ -586,7 +596,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   display: inline-block;
   margin-top: 16px;
   padding: 10px 24px;
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border-radius: 8px;
   text-decoration: none;
   font-size: 14px;
@@ -645,14 +655,14 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   padding: 2px 10px;
   border-radius: 4px;
   background: rgba(128, 128, 128,0.15);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .meta-draft {
   font-size: 12px;
   padding: 2px 10px;
   border-radius: 4px;
   background: rgba(128, 128, 128,0.15);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .meta-visibility {
   font-size: 13px;
@@ -683,7 +693,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   background: rgba(128, 128, 128,0.08);
   border: 1px solid rgba(128, 128, 128,0.2);
   border-radius: 8px;
-  color: #A3A3A3;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .interview-link {
@@ -885,12 +895,12 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 .btn-export-word {
   background: rgba(128, 128, 128,0.12);
   border-color: rgba(128, 128, 128,0.28);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .btn-export-word:hover {
   background: rgba(128, 128, 128,0.22);
   border-color: rgba(128, 128, 128,0.45);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .btn-export-word:disabled {
   opacity: 0.5;
@@ -904,7 +914,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 .btn-delete:hover {
   background: rgba(128, 128, 128,0.15);
   border-color: rgba(128, 128, 128,0.3);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .btn-edit:disabled {
   opacity: 0.5;
@@ -916,10 +926,10 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   font-size: 13px;
 }
 .action-tip.success {
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .action-tip.error {
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .interaction-panel,
 .related-panel {
@@ -1017,7 +1027,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   cursor: pointer;
 }
 .comment-delete:hover {
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .reply-list {
   display: grid;
@@ -1279,7 +1289,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   .note-content-col {
     padding: 0;
     max-width: none;
-    color: #141414;
+    color: #fff;
     background: #ffffff;
   }
   .note-header h1,
@@ -1287,7 +1297,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   .note-body :deep(h2),
   .note-body :deep(h3),
   .note-body :deep(strong) {
-    color: #141414;
+    color: #fff;
   }
   .note-body,
   .summary-text,

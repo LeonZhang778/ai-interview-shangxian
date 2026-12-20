@@ -4,13 +4,17 @@ from types import SimpleNamespace
 import pytest
 
 from app.exceptions.http_exceptions import APIException
-from app.services.media.repository import MediaTaskRepository
+from app.modules.media.repository import MediaTaskRepository
 
 
 class _FakeDb:
     def __init__(self):
         self.commits = 0
+        self.flushes = 0
         self.refreshed = []
+
+    async def flush(self):
+        self.flushes += 1
 
     async def commit(self):
         self.commits += 1
@@ -54,7 +58,8 @@ def test_admin_retry_resets_failed_task(monkeypatch):
     assert result.finished_at is None
     assert result.celery_task_id is None
     assert result.retry_count == 2
-    assert db.commits == 1
+    assert db.commits == 0
+    assert db.flushes == 1
     assert db.refreshed == [task]
 
 

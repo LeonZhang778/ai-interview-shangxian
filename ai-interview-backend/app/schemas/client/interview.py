@@ -4,6 +4,8 @@ from ..base import BaseSchema
 
 
 class InterviewStart(BaseSchema):
+    mode: Literal["text", "voice"] = "text"
+    realtime: bool = False
     resume_id: int
     target_position: str = "Python后端开发工程师"
     job_description: Optional[str] = Field(default=None, max_length=20000)
@@ -18,6 +20,12 @@ class InterviewStartResponse(BaseSchema):
     total_questions: int
     gap_analysis_status: str = "not_requested"
     gap_analysis: Optional[Dict[str, Any]] = None
+
+
+class VoiceTurn(BaseSchema):
+    revision: int = Field(ge=0)
+    action: Literal["answer", "skip", "supplement", "finish", "finish_supplement"] = "answer"
+    answer: str = Field(default="", max_length=5000)
 
 
 class AnswerSubmit(BaseSchema):

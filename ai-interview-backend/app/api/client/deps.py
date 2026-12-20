@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.config import settings
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.core.security import AuthBase
 from app.models.user import User
 

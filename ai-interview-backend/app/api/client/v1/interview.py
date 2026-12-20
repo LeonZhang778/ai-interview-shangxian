@@ -1,22 +1,26 @@
 import io
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
+from app.api.client.v1.live_voice import router as live_voice_router
 from app.api.rate_limit import check_ai_rate_limit
-from app.schemas.client.interview import InterviewStart, AnswerSubmit
+from app.schemas.client.interview import InterviewStart, AnswerSubmit, VoiceTurn
+from app.modules.interview.voice import submit_voice_turn
 from app.models.interview import Interview
-from app.services.client.document_export_service import DOCX_MEDIA_TYPE, document_export_service
-from app.services.client.interview_service import interview_service
+from app.modules.report.document_export import DOCX_MEDIA_TYPE, document_export_service
+from app.modules.interview.service import interview_service
+from app.modules.interview.review_data import build_score_summary
+from app.modules.interview.repository import interview_repository
 from app.schemas.response import ApiResponse
 from app.models.user import User
-from app.utils.utils import safe_parse_json
+from app.shared.utils.utils import safe_parse_json
 
 router = APIRouter()
+router.include_router(live_voice_router)
 
 
 def _safe_filename(value: str, fallback: str) -> str:
@@ -78,8 +82,23 @@ async def start_interview(
         target_position=data.target_position,
         job_description=data.job_description,
         difficulty=data.difficulty,
+        mode=data.mode,
+        realtime=data.realtime,
         total_questions=data.total_questions
     )
+    return ApiResponse.success(data=result)
+
+
+@router.post("/{interview_id}/voice-turn")
+async def voice_turn(
+    interview_id: int,
+    data: VoiceTurn,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await check_ai_rate_limit(current_user)
+    result = await submit_voice_turn(db, current_user.id, interview_id, data, background_tasks)
     return ApiResponse.success(data=result)
 
 
@@ -180,12 +199,7 @@ async def export_report_docx(
     db: AsyncSession = Depends(get_db)
 ):
     """导出面试评估报告为 DOCX 文件。"""
-    query = select(Interview).where(
-        Interview.id == interview_id,
-        Interview.user_id == current_user.id,
-    )
-    result = await db.execute(query)
-    interview = result.scalar_one_or_none()
+    interview = await interview_repository.get_for_report_export(db, interview_id, current_user.id)
     if not interview:
         return ApiResponse.failed(message="面试记录不存在", body_code=404, http_code=status.HTTP_404_NOT_FOUND)
     if interview.status != "completed":
@@ -220,15 +234,35 @@ async def get_messages(
     return ApiResponse.success(data=result)
 
 
+@router.post("/{interview_id}/messages/{message_id}/retry-evaluation")
+async def retry_message_evaluation(
+    interview_id: int,
+    message_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """为当前用户重新排队一条失败或长时间 pending 的回答评估。"""
+    await check_ai_rate_limit(current_user)
+    result = await interview_service.retry_evaluation(
+        db=db,
+        user_id=current_user.id,
+        interview_id=interview_id,
+        message_id=message_id,
+    )
+    return ApiResponse.success(data=result)
+
+
 @router.get("")
 async def get_interviews(
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    include_weaknesses: bool = False,
 ):
     """获取当前用户的所有面试记录"""
     result = await interview_service.get_interviews(
         db=db,
-        user_id=current_user.id
+        user_id=current_user.id,
+        include_weaknesses=include_weaknesses,
     )
     return ApiResponse.success(data=result)
 
@@ -255,20 +289,14 @@ async def get_analysis(
 ):
     """面试历史对比分析 - 增强版"""
     from datetime import datetime, timedelta, timezone
-    from sqlalchemy import select
-    from app.models.interview import Interview
 
-    # 查询已完成的面试
-    query = (
-        select(Interview)
-        .where(Interview.user_id == current_user.id, Interview.status == "completed")
-        .order_by(Interview.created_at.asc())
-    )
-    result = await db.execute(query)
-    interviews = result.scalars().all()
+    interviews = await interview_repository.list_completed_for_user(db, current_user.id)
 
     if not interviews:
         return ApiResponse.success(data={
+            "latest_interview": None,
+            "previous_interview": None,
+            "score_comparison": None,
             "total_interviews": 0,
             "completed_interviews": 0,
             "score_trend": [],
@@ -287,11 +315,13 @@ async def get_analysis(
     # ========== 分数趋势 ==========
     score_trend = []
     for i in interviews:
-        if i.overall_score:
+        if i.overall_score is not None:
             score_trend.append({
+                "interview_id": i.id,
                 "date": i.created_at.strftime("%Y-%m-%d"),
                 "score": float(i.overall_score),
-                "position": i.target_position or "未知"
+                "position": i.target_position or "未知",
+                "difficulty": i.difficulty or "medium",
             })
 
     # ========== 维度分析（从报告中提取真实维度） ==========
@@ -328,7 +358,7 @@ async def get_analysis(
         if difficulty not in difficulty_map:
             difficulty_map[difficulty] = {"count": 0, "scores": []}
         difficulty_map[difficulty]["count"] += 1
-        if i.overall_score:
+        if i.overall_score is not None:
             difficulty_map[difficulty]["scores"].append(float(i.overall_score))
 
     difficulty_labels = {"easy": "简单", "medium": "中等", "hard": "困难"}
@@ -348,7 +378,7 @@ async def get_analysis(
         if position not in position_map:
             position_map[position] = {"count": 0, "scores": []}
         position_map[position]["count"] += 1
-        if i.overall_score:
+        if i.overall_score is not None:
             position_map[position]["scores"].append(float(i.overall_score))
 
     position_stats = [
@@ -363,7 +393,7 @@ async def get_analysis(
     # ========== 分数段分布（10 分制） ==========
     score_distribution = {"low": 0, "mid": 0, "high": 0}
     for i in interviews:
-        if i.overall_score:
+        if i.overall_score is not None:
             s = float(i.overall_score)
             if s >= 8:
                 score_distribution["high"] += 1
@@ -425,7 +455,12 @@ async def get_analysis(
         for s in reversed(score_trend[-10:])
     ]
 
+    score_summary = build_score_summary(interviews)
+
     return ApiResponse.success(data={
+        "latest_interview": score_summary["latest_interview"],
+        "previous_interview": score_summary["previous_interview"],
+        "score_comparison": score_summary["score_comparison"],
         "total_interviews": len(interviews),
         "completed_interviews": len(interviews),
         "score_trend": score_trend,

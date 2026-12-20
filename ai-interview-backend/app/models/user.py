@@ -1,7 +1,7 @@
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Table, JSON, DECIMAL, TIMESTAMP
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from app.db.base import Base
+from app.infrastructure.database.base import Base
 from .base import BaseModel
 from passlib.context import CryptContext
 
@@ -24,7 +24,7 @@ class User(BaseModel):
     career_goal = Column(String(255), nullable=True)
     contract_types = Column(JSON, nullable=True)
     location = Column(String(255), nullable=True)
-    is_guest = Column(Boolean, default=False, nullable=False)
+    is_guest = Column(Boolean, default=False, nullable=False, index=True)
     is_active = Column(Boolean, default=False)
     is_verified = Column(Boolean, default=False)
     email_verified_at = Column(TIMESTAMP(timezone=True), nullable=True)

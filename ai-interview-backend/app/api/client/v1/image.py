@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
-from app.services.client.image_service import image_service
+from app.modules.media.service import image_service
 from app.schemas.client.image import ImageGenerate
 from app.schemas.response import ApiResponse
 from app.models.user import User
-from app.exceptions.http_exceptions import APIException
-from app.services.common.setting_service import get_setting_bool
+from app.shared.exceptions.http import APIException
+from app.infrastructure.database.settings import get_setting_bool
 from app.api.rate_limit import check_image_rate_limit
 
 router = APIRouter()
@@ -41,7 +41,7 @@ async def generate_image(
         cfg_scale=data.cfg_scale,
     )
     # 异步执行图片生成
-    from app.schedule.jobs.image_task import generate_image_task
+    from app.modules.media.image_tasks import generate_image_task
     try:
         generate_image_task.delay(result["task_id"])
     except Exception as exc:

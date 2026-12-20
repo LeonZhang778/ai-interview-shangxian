@@ -8,34 +8,43 @@
       <div class="sidebar-subtitle">后台管理</div>
       <nav class="sidebar-nav">
         <router-link to="/" exact-active-class="active">
-          <BaseIcon name="dashboard" :size="16" /> 数据概览
+          <img :src="siteIcon('dashboard')" class="nav-icon" alt="" /> 数据概览
         </router-link>
-        <router-link to="/users" active-class="active">
-          <BaseIcon name="users" :size="16" /> 用户管理
+        <router-link v-if="authStore.role === 'superadmin'" to="/users" active-class="active">
+          <img :src="siteIcon('users')" class="nav-icon" alt="" /> 用户管理
         </router-link>
-        <router-link to="/interviews" active-class="active">
-          <BaseIcon name="video" :size="16" /> 面试记录
+        <router-link v-if="authStore.role === 'superadmin'" to="/interviews" active-class="active">
+          <img :src="siteIcon('interviews')" class="nav-icon" alt="" /> 面试记录
+        </router-link>
+        <router-link v-if="authStore.role === 'superadmin'" to="/resumes" active-class="active">
+          <img :src="siteIcon('resumes')" class="nav-icon" alt="" /> 简历管理
+        </router-link>
+        <router-link v-if="authStore.role === 'superadmin'" to="/ai-providers" active-class="active">
+          <img :src="siteIcon('ai-providers')" class="nav-icon" alt="" /> AI 服务配置
+        </router-link>
+        <router-link v-if="authStore.role === 'superadmin'" to="/media-tasks" active-class="active">
+          <img :src="siteIcon('media-tasks')" class="nav-icon" alt="" /> 媒体任务
         </router-link>
         <router-link to="/admins" active-class="active">
-          <BaseIcon name="shield" :size="16" /> 管理员管理
+          <img :src="siteIcon('admins')" class="nav-icon" alt="" /> {{ authStore.role === 'superadmin' ? '管理员管理' : '我的账号' }}
         </router-link>
         <router-link to="/announcements" active-class="active">
-          <BaseIcon name="megaphone" :size="16" /> 公告管理
+          <img :src="siteIcon('announcements')" class="nav-icon" alt="" /> 公告管理
         </router-link>
-        <router-link to="/settings" active-class="active">
-          <BaseIcon name="settings" :size="16" /> 系统设置
+        <router-link v-if="authStore.role === 'superadmin'" to="/settings" active-class="active">
+          <img :src="siteIcon('settings')" class="nav-icon" alt="" /> 系统设置
         </router-link>
         <router-link to="/feedbacks" active-class="active">
-          <BaseIcon name="message-square" :size="16" /> 用户反馈
+          <img :src="siteIcon('feedbacks')" class="nav-icon" alt="" /> 用户反馈
         </router-link>
-        <router-link to="/audit-logs" active-class="active">
-          <BaseIcon name="history" :size="16" /> 操作日志
+        <router-link v-if="authStore.role === 'superadmin'" to="/audit-logs" active-class="active">
+          <img :src="siteIcon('audit-logs')" class="nav-icon" alt="" /> 操作日志
         </router-link>
         <router-link to="/experiences" active-class="active">
-          <BaseIcon name="newspaper" :size="16" /> 面经管理
+          <img :src="siteIcon('experiences')" class="nav-icon" alt="" /> 面经管理
         </router-link>
-        <router-link to="/waiting-list" active-class="active">
-          <BaseIcon name="list-check" :size="16" /> 候选名单
+        <router-link v-if="authStore.role === 'superadmin'" to="/waiting-list" active-class="active">
+          <img :src="siteIcon('waiting-list')" class="nav-icon" alt="" /> 候选名单
         </router-link>
       </nav>
       <div class="sidebar-footer">
@@ -58,7 +67,7 @@ import { ref, onMounted } from 'vue'
 import { useAuthStore } from './stores/auth'
 import { useRouter } from 'vue-router'
 import { authApi } from './api'
-import BaseIcon from './components/BaseIcon.vue'
+import { siteIcon } from './utils/siteIcons'
 const authStore = useAuthStore()
 const router = useRouter()
 const isDark = ref(false)
@@ -155,6 +164,13 @@ async function logout() { await authStore.logout(); router.push('/login') }
 .sidebar-nav a.active {
   background: var(--admin-bg-sidebar-active);
   color: var(--admin-text-sidebar-active);
+}
+
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .sidebar-footer {

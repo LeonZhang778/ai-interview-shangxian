@@ -7,7 +7,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.base import empty_checkpoint
 
 from app.core.config import Settings, settings
-from app.graphs.interview_graph import InterviewState, build_interview_graph
+from app.modules.interview.graph.interview_graph import InterviewState, build_interview_graph
 
 
 def test_interview_state_excludes_runtime_only_dependencies():
@@ -32,7 +32,7 @@ def test_checkpoint_settings_use_dedicated_redis_database_and_ttl(monkeypatch):
     monkeypatch.setattr(settings, "REDIS_CHECKPOINT_DB", 0)
     monkeypatch.setattr(settings, "LANGGRAPH_CHECKPOINT_TTL_MINUTES", 180)
 
-    from app.graphs.checkpoint import RedisCheckpointManager
+    from app.modules.interview.graph.checkpoint import RedisCheckpointManager
 
     manager = RedisCheckpointManager()
 
@@ -41,7 +41,7 @@ def test_checkpoint_settings_use_dedicated_redis_database_and_ttl(monkeypatch):
 
 
 def test_checkpoint_manager_start_is_idempotent(monkeypatch):
-    from app.graphs.checkpoint import RedisCheckpointManager
+    from app.modules.interview.graph.checkpoint import RedisCheckpointManager
 
     class FakeSaver:
         async def __aenter__(self):
@@ -51,7 +51,7 @@ def test_checkpoint_manager_start_is_idempotent(monkeypatch):
             return None
 
     fake_saver = FakeSaver()
-    monkeypatch.setattr("app.graphs.checkpoint.AsyncRedisSaver", lambda **_kwargs: fake_saver)
+    monkeypatch.setattr("app.modules.interview.graph.checkpoint.AsyncRedisSaver", lambda **_kwargs: fake_saver)
 
     async def run():
         manager = RedisCheckpointManager()

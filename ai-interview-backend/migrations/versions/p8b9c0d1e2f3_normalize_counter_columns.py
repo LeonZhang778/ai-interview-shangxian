@@ -41,7 +41,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 # (表名, 列名) —— 与 app/models 中带 server_default="0" 的计数列一一对应。
-# 新增此类列时请同步本列表，否则门禁（check_migration_state）无法发现新的漂移。
 _COUNTER_COLUMNS: tuple[tuple[str, str], ...] = (
     ("experiences", "view_count"),
     ("experiences", "like_count"),

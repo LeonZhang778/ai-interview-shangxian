@@ -13,8 +13,8 @@ import pytest
 from starlette.requests import Request
 
 from app.exceptions.http_exceptions import APIException
-from app.services.common import login_guard as login_guard_module
-from app.services.common.login_guard import LoginGuard
+from app.modules.auth import login_guard as login_guard_module
+from app.modules.auth.login_guard import LoginGuard
 from app.utils.request import get_client_ip
 
 

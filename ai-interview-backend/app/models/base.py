@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, func, TIMESTAMP
 from sqlalchemy.sql import text
-from app.db.base import Base
+from app.infrastructure.database.base import Base
 
 
 class BaseModel(Base):

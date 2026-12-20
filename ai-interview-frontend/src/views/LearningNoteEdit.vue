@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="note-edit-page">
     <div class="page-header">
       <button class="back-btn" @click="goBack"><BaseIcon name="chevron-left" :size="16" /> 返回</button>
@@ -142,17 +142,18 @@
 
         <!-- 标签（逗号分隔，最多 5 个） -->
         <div class="form-group">
-          <label>
-            标签（最多 5 个）
-            <button
-              type="button"
-              class="btn-ai-tag"
-              @click="loadAiTags"
-              :disabled="loadingTags"
-            >{{ hasAiRecommendation ? '重新推荐' : 'AI 推荐标签' }}</button>
-          </label>
+          <div class="tag-heading">
+            <label for="note-tag">标签（最多 5 个）</label>
+            <button v-if="isEditMode" type="button" class="btn-ai-tag" @click="loadAiTags"
+              :disabled="loadingTags" :aria-busy="loadingTags">
+              <BaseIcon name="sparkles" :size="14" />
+              {{ loadingTags ? '正在推荐…' : hasAiRecommendation ? '重新推荐' : 'AI 推荐标签' }}
+            </button>
+            <span v-else class="hint">保存后可使用 AI 推荐标签</span>
+          </div>
           <div class="tag-input-area">
             <input
+              id="note-tag"
               v-model="tagInput"
               type="text"
               placeholder="输入标签后按回车添加"
@@ -179,8 +180,12 @@
               @click="toggleAiTag(tag)"
             >{{ tag }}</span>
             <span v-if="aiTagsReason" class="ai-tags-reason">{{ aiTagsReason }}</span>
+            <button v-if="isEditMode" type="button" class="btn-apply-tags" :disabled="applyingTags || !tagsArray.length" @click="applyAiTags">
+              {{ applyingTags ? '正在应用…' : '保存当前标签' }}
+            </button>
           </div>
-          <p v-if="loadingTags" class="hint">AI 正在分析笔记内容...</p>
+          <p v-if="tagsApplied" class="hint tag-success" role="status">{{ tagsApplied }}</p>
+          <p v-if="tagMessage" class="hint" role="status">{{ tagMessage }}</p>
         </div>
 
 <!-- 内容 -->
@@ -225,7 +230,7 @@ import gfm from '@bytemd/plugin-gfm'
 import highlight from '@bytemd/plugin-highlight'
 import 'bytemd/dist/index.css'
 import 'highlight.js/styles/github-dark.css'
-import { createNote, updateNote, getNoteDetail, uploadNoteImage, getNotebooks, suggestTags, getTemplates, getTemplateDetail } from '../api/learningNote'
+import { createNote, updateNote, getNoteDetail, uploadNoteImage, getNotebooks, suggestTags, applyTags, getTemplates, getTemplateDetail } from '../api/learningNote'
 
 const plugins = [
   gfm(),
@@ -254,12 +259,15 @@ const tagInput = ref('')
 const aiTags = ref([])
 const aiTagsReason = ref('')
 const loadingTags = ref(false)
+const tagMessage = ref('')
 const hasAiRecommendation = ref(false)
+const applyingTags = ref(false)
+const tagsApplied = ref('')
 
 const form = ref({
   title: '',
   content: '',
-  note_type: 'note',
+  note_type: route.query.type === 'mistake' ? 'mistake' : 'note',
   visibility: 'private',
   status: 'draft',
   tags: '',
@@ -320,17 +328,34 @@ async function loadAiTags() {
     return
   }
   loadingTags.value = true
-  error.value = ''
+  tagMessage.value = ''
+  tagsApplied.value = ''
   try {
     const res = await suggestTags(route.params.id, hasAiRecommendation.value)
     aiTags.value = res.tags || []
     aiTagsReason.value = res.reason || ''
+    if (!aiTags.value.length) tagMessage.value = res.reason || '暂无推荐标签，请补充笔记内容并保存后重试。'
     hasAiRecommendation.value = true
-  } catch (e) {
-    error.value = e?.message || 'AI 标签推荐失败'
-    console.error(e)
+  } catch {
+    tagMessage.value = '暂时无法推荐标签，请稍后重试或手动添加。'
   } finally {
     loadingTags.value = false
+  }
+}
+
+async function applyAiTags() {
+  if (!isEditMode.value || !route.params.id || !tagsArray.value.length) return
+  applyingTags.value = true
+  tagMessage.value = ''
+  tagsApplied.value = ''
+  try {
+    const result = await applyTags(route.params.id, tagsArray.value)
+    tagsArray.value = result.tags || tagsArray.value
+    tagsApplied.value = result.message || '当前标签已保存到笔记。'
+  } catch (e) {
+    tagMessage.value = e?.message || '保存标签失败，请重试'
+  } finally {
+    applyingTags.value = false
   }
 }
 
@@ -600,7 +625,7 @@ label {
   color: var(--text-secondary);
 }
 .required {
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .hint {
   font-size: 12px;
@@ -608,7 +633,7 @@ label {
   color: var(--text-muted);
 }
 .hint.warn {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   margin-top: 4px;
 }
 .btn-import {
@@ -837,19 +862,26 @@ label {
 }
 
 /* === 标签输入区 === */
+.tag-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
 .btn-ai-tag {
-  margin-left: auto;
-  padding: 4px 12px;
-  background: var(--accent-primary);
-  border: 1px solid rgba(128, 128, 128,0.35);
-  border-radius: 6px;
-  color: var(--accent-light);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  border-radius: 8px;
+  color: var(--accent-primary);
+  font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
 }
 .btn-ai-tag:hover:not(:disabled) {
+  color: var(--on-accent);
   background: var(--accent-primary);
 }
 .btn-ai-tag:disabled {
@@ -901,6 +933,19 @@ label {
   white-space: nowrap;
   padding-top: 4px;
 }
+.btn-apply-tags {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--accent-light);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-apply-tags:disabled { opacity: 0.45; cursor: not-allowed; }
+.hint.tag-success { color: var(--state-success); }
 .ai-tags-reason {
   flex-basis: 100%;
   font-size: 12px;
@@ -948,7 +993,7 @@ label {
 }
 
 .error-msg {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   font-size: 13px;
   text-align: center;
 }
@@ -961,7 +1006,7 @@ label {
 }
 .btn-save {
   padding: 10px 28px;
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -1017,7 +1062,7 @@ label {
 }
 .template-applied {
   font-size: 12px;
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 
 /* 模板选择弹窗 */

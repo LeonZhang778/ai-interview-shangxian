@@ -2,12 +2,12 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.backoffice.deps import get_current_admin
 from app.models.admin import Admin
-from app.services.client.experience_service import experience_service
+from app.modules.experience.service import experience_service
 from app.schemas.response import ApiResponse
-from app.common.audit import log_audit
+from app.shared.audit import log_audit
 
 router = APIRouter()
 
@@ -29,6 +29,7 @@ async def list_experiences(
     result = await experience_service.admin_list_experiences(
         db=db, status=status, page=page, size=per_page
     )
+    await log_audit(db, current_admin.id, "list", "experience")
     return ApiResponse.success(data=result)
 
 
@@ -42,6 +43,7 @@ async def get_experience_detail(
     result = await experience_service.admin_get_experience_detail(
         db=db, experience_id=experience_id
     )
+    await log_audit(db, current_admin.id, "view", "experience", experience_id)
     return ApiResponse.success(data=result)
 
 
@@ -63,23 +65,25 @@ async def review_experience(
 
     # 发送审核结果通知
     try:
-        from app.models.experience import Experience
-        exp = await db.get(Experience, experience_id)
-        if exp and exp.author_id:
-            from app.services.client.notification_service import notification_service
+        notification_details = await experience_service.get_review_notification_details(
+            db=db, experience_id=experience_id
+        )
+        if notification_details:
+            author_id, experience_title = notification_details
+            from app.modules.notification.service import notification_service
             if action == "approve":
                 await notification_service.enqueue_notification(
-                    db=db, user_id=exp.author_id,
+                    db=db, user_id=author_id,
                     title="面经审核通过",
-                    content=f"你投稿的「{exp.title}」已通过审核，快去看看吧",
+                    content=f"你投稿的「{experience_title}」已通过审核，快去看看吧",
                     notification_type="experience",
                     related_id=experience_id, related_type="experience"
                 )
             elif action == "reject":
                 await notification_service.enqueue_notification(
-                    db=db, user_id=exp.author_id,
+                    db=db, user_id=author_id,
                     title="面经审核未通过",
-                    content=f"你投稿的「{exp.title}」未通过审核，请修改后重新投稿",
+                    content=f"你投稿的「{experience_title}」未通过审核，请修改后重新投稿",
                     notification_type="experience",
                     related_id=experience_id, related_type="experience"
                 )
@@ -101,8 +105,7 @@ async def delete_experience(
         db=db, experience_id=experience_id
     )
 
-    await log_audit(db, current_admin.id, "delete", "experience", experience_id,
-                    f"删除面经: {result['title']}")
+    await log_audit(db, current_admin.id, "delete", "experience", experience_id)
 
     return ApiResponse.success(data=result)
 

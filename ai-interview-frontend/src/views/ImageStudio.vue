@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="image-studio">
     <div class="studio-header">
       <h1>AI 画图</h1>
@@ -300,7 +300,7 @@ onUnmounted(() => {
   margin-bottom: 32px;
 }
 .studio-header h1 {
-  font-family: Inter, sans-serif;
+  font-family: "Noto Sans SC", sans-serif;
   font-size: 28px;
   font-weight: 700;
   background:var(--title-gradient);
@@ -329,7 +329,7 @@ onUnmounted(() => {
   border-radius: 8px;
   background: rgba(128, 128, 128, 0.1);
   border: 1px solid rgba(128, 128, 128, 0.35);
-  color: #A3A3A3;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -384,7 +384,7 @@ onUnmounted(() => {
 .btn-generate {
   width: 100%;
   padding: 12px;
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border: none;
   border-radius: 8px;
   font-size: 15px;
@@ -459,7 +459,7 @@ onUnmounted(() => {
 .task-actions { display: flex; gap: 8px; }
 .btn-download {
   flex: 1; padding: 6px 0;
-  background: var(--accent-primary); color: var(--bg-base); border: none; border-radius: 6px;
+  background: var(--accent-primary); color: var(--on-accent); border: none; border-radius: 6px;
   font-size: 12px; text-align: center; text-decoration: none; cursor: pointer;
 }
 .btn-delete {

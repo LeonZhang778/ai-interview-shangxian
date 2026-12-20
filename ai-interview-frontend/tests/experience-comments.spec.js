@@ -7,6 +7,14 @@ test('删除刚发布且没有 replies 字段的评论不会报错', async ({ pa
     localStorage.setItem('userName', '测试用户')
   })
 
+  await page.route('**/api/v1/auth/me', route => route.fulfill({
+    json: { code: 200, data: { id: 7, first_name: '测试用户' } }
+  }))
+
+  await page.route('**/api/v1/notifications/unread-count', route => route.fulfill({
+    json: { code: 200, data: { count: 0 } }
+  }))
+
   await page.route('**/api/v1/experiences/30', async route => {
     await route.fulfill({
       status: 200,
@@ -91,7 +99,7 @@ test('删除刚发布且没有 replies 字段的评论不会报错', async ({ pa
   })
 
   await page.goto('/experiences/30')
-  await expect(page.getByText('测试面经')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '测试面经', level: 1, exact: true })).toBeVisible()
   await expect(page.getByText('已有评论')).toBeVisible()
 
   await page.locator('textarea[placeholder="写下你的评论..."]').fill('刚发布的评论')

@@ -4,10 +4,10 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.client.deps import get_current_user
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.services.client.notebook_service import notebook_service
+from app.modules.learning.notebook_service import notebook_service
 
 router = APIRouter()
 

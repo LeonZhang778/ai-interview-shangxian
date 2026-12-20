@@ -1,6 +1,6 @@
 import asyncio
 
-from app.schedule.jobs import media_tasks
+from app.modules.media import tasks as media_tasks
 
 
 class _FakeEngine:

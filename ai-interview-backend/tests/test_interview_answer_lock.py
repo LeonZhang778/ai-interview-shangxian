@@ -3,8 +3,8 @@ import asyncio
 import pytest
 
 from app.exceptions.http_exceptions import APIException
-from app.services.client.interview_service import InterviewService
-from app.services.common import redis as redis_module
+from app.modules.interview.service import InterviewService
+from app.infrastructure.redis import client as redis_module
 
 
 def test_answer_lock_fails_closed_when_redis_is_unavailable(monkeypatch):

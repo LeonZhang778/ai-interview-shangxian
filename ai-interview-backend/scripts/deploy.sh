@@ -57,10 +57,12 @@ main() {
     echo "  - API_PORT: $API_PORT"
     echo "  - BACKEND_IMAGE: $BACKEND_IMAGE"
     echo "  - COMPOSE_FILES: $COMPOSE_FILES"
-    echo "  - HEALTH_ENDPOINT: $HEALTH_ENDPOINT"
+    echo "  - HEALTH_ENDPOINT: http://localhost:${API_PORT}/api/v1/config/health"
 
     echo "📥 Pulling immutable backend image..."
     docker compose $COMPOSE_FILES pull app celery-worker celery-beat
+    source scripts/release-static.sh
+    prepare_release_static "$BACKEND_IMAGE"
 
     echo "🏃 Starting PostgreSQL and Redis..."
     docker compose $COMPOSE_FILES up -d postgres redis
@@ -96,6 +98,8 @@ main() {
     # Final health check
     echo "🏥 Final health check..."
     if check_health 30; then
+        verify_release_static http://127.0.0.1:8080
+        persist_release
         echo "✅ Deployment completed successfully!"
         echo "🔗 Application is healthy inside ai-interview-app:${API_PORT}"
     else

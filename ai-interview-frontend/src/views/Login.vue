@@ -16,8 +16,8 @@
           </div>
 
           <div v-if="error" class="form-error" role="alert">
-            {{ error }}，若确认无误请
-            <a href="mailto:1448203623@qq.com">反馈</a>
+            {{ error }}
+            <router-link to="/forgot-password">重置密码</router-link>
           </div>
 
           <button type="submit" class="btn-submit" :disabled="loading">
@@ -31,7 +31,7 @@
           <router-link v-else to="/waiting-list">加入候选名单</router-link>
         </div>
 
-        <div class="form-divider"><span>或</span></div>
+        <div class="form-divider">或</div>
 
         <button class="btn-guest" @click="handleGuest" :disabled="guestLoading">
           {{ guestLoading ? '进入中…' : '游客模式体验' }}
@@ -43,13 +43,22 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { login, guestLogin, refreshToken } from '../api/auth'
 import { getProfile } from '../api/user'
 import { getSiteInfo } from '../api/config'
 
 const router = useRouter()
+const route = useRoute()
+
+// 登录成功后跳回被拦截的页面；无 redirect 参数时回工作台
+function afterLoginTarget() {
+  const target = route.query.redirect
+  // 只接受站内相对路径，避免开放重定向
+  if (typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')) return target
+  return '/dashboard'
+}
 const authStore = useAuthStore()
 const email = ref('')
 const password = ref('')
@@ -65,7 +74,7 @@ async function handleLogin() {
     const data = await login(email.value, password.value)
     authStore.setAuth(data)
     try { const profile = await getProfile(); authStore.setUserInfo(profile) } catch {}
-    router.push('/dashboard')
+    router.replace(afterLoginTarget())
   } catch (e) {
     error.value = e.message
   } finally {
@@ -81,7 +90,7 @@ async function handleGuest() {
         try {
           const r = await refreshToken(authStore.refreshToken)
           authStore.updateToken(r.access_token)
-          router.push('/dashboard')
+          router.replace(afterLoginTarget())
           return
         } catch { await authStore.logout().catch(() => {}) }
       } else {
@@ -90,7 +99,7 @@ async function handleGuest() {
     }
     const data = await guestLogin()
     authStore.setAuth(data)
-    router.push('/dashboard')
+    router.replace(afterLoginTarget())
   } catch (e) {
     error.value = e.message
   } finally {
@@ -107,138 +116,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&display=swap');
-
 /* ============================================================
-   局部变量 — 深色模式（默认）
+   登录页 —— 沿用全站暖纸色板（--bg 纸底 / --accent-primary 赭红）
    ============================================================ */
 .auth-layout {
-  --auth-brand-bg: #131620;
-  --auth-brand-border: #252836;
-  --auth-title: #E8E4DC;
-  --auth-subtitle: #C8C0B4;
-  --auth-muted: #9A9080;
-  --auth-form-bg: #0D0F14;
-  --auth-input-bg: #141620;
-  --auth-input-border: #2A2D3A;
-  --auth-input-text: #E8E4DC;
-  --auth-input-placeholder: #3E3E50;
-  --auth-form-text: #E8E4DC;
-  --auth-form-sub: #7A7268;
-  --auth-link: #9A9080;
-  --auth-divider: #252836;
-
   display: flex;
   min-height: 100vh;
-  background: var(--auth-form-bg);
-}
-
-/* 浅色主题覆盖 */
-:root[data-theme="light"] .auth-layout {
-  --auth-brand-bg: #1C1612;
-  --auth-brand-border: #2A2520;
-  --auth-title: #F0EDE8;
-  --auth-subtitle: #C8B89A;
-  --auth-muted: #8A7868;
-  --auth-form-bg: #F5F3EE;
-  --auth-input-bg: #FFFFFF;
-  --auth-input-border: #DDD9D2;
-  --auth-input-text: #1C1612;
-  --auth-input-placeholder: #B0AAA4;
-  --auth-form-text: #1C1612;
-  --auth-form-sub: #7A6E64;
-  --auth-link: #8A8480;
-  --auth-divider: #DDD9D2;
-}
-
-/* ---- 左侧品牌 ---- */
-.auth-brand {
-  background: var(--auth-brand-bg);
-  border-right: 1px solid var(--auth-brand-border);
-  display: flex;
-  align-items: center;
-  padding: 60px 48px;
-  position: relative;
-  overflow: hidden;
-}
-
-/* 右下角装饰圆圈 */
-.auth-brand::after {
-  content: '';
-  position: absolute;
-  right: -60px;
-  bottom: -60px;
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  border: 1px solid var(--auth-brand-border);
-  opacity: 0.6;
-}
-
-.brand-inner {
-  max-width: 280px;
-  position: relative;
-  z-index: 1;
-}
-
-/* 顶部小标签 */
-.brand-name {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  color: #C8902A;
-  letter-spacing: 0.16em;
-  margin: 0 0 28px;
-  font-family: Inter, sans-serif;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border: 1px solid rgba(200, 144, 42, 0.3);
-  border-radius: 3px;
-}
-
-/* 主标题：最亮，衬线体 */
-.brand-tagline {
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 44px;
-  font-weight: 700;
-  line-height: 1.12;
-  color: var(--auth-title);
-  margin: 0 0 24px;
-  letter-spacing: -0.025em;
-}
-
-/* 分割线 */
-.brand-divider {
-  width: 32px;
-  height: 2px;
-  background: #C8902A;
-  margin: 0 0 28px;
-}
-
-.brand-points {
-  list-style: none;
-  display: grid;
-  gap: 16px;
-  padding: 0;
-}
-
-.brand-points li {
-  font-size: 13px;
-  color: var(--auth-subtitle);
-  line-height: 1.6;
-  padding-left: 16px;
-  position: relative;
-  font-family: Inter, sans-serif;
-}
-
-.brand-points li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 9px;
-  width: 6px;
-  height: 1px;
-  background: #C8902A;
+  background: var(--bg);
 }
 
 /* ---- 右侧表单 ---- */
@@ -248,28 +132,27 @@ onMounted(async () => {
   justify-content: center;
   flex: 1;
   padding: 60px 40px;
-  background: var(--auth-form-bg);
+  background: var(--bg);
 }
 
 .auth-form-wrap {
   width: 100%;
-  max-width: 340px;
+  max-width: var(--container-form);
 }
 
 .form-title {
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 30px;
-  font-weight: 700;
-  color: var(--auth-form-text);
+  font-weight: 600;
+  color: var(--text-primary);
   margin: 0 0 8px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .form-sub {
   font-size: 14px;
-  color: var(--auth-form-sub);
+  color: var(--text-secondary);
   margin: 0 0 36px;
-  font-family: Inter, sans-serif;
 }
 
 .auth-form {
@@ -283,61 +166,59 @@ onMounted(async () => {
 }
 
 .field label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--auth-muted);
-  letter-spacing: 0.08em;
-  font-family: Inter, sans-serif;
-  text-transform: uppercase;
+  color: var(--text-secondary);
+  letter-spacing: 0.06em;
 }
 
 .field input {
   padding: 12px 14px;
-  border: 1px solid var(--auth-input-border);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  background: var(--auth-input-bg);
-  color: var(--auth-input-text);
+  background: var(--bg-input);
+  color: var(--text-primary);
   font-size: 15px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   width: 100%;
-  font-family: Inter, sans-serif;
 }
 
-.field input::placeholder { color: var(--auth-input-placeholder); }
+.field input::placeholder { color: var(--text-dim); }
 
 .field input:focus {
-  border-color: #C8902A;
-  box-shadow: 0 0 0 3px rgba(200, 144, 42, 0.14);
-  transform: translateY(-1px);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .form-error {
   font-size: 13px;
-  color: #E07A5A;
+  color: var(--state-error);
   line-height: 1.5;
-  font-family: Inter, sans-serif;
+  background: var(--red-bg);
+  border-left: 3px solid var(--state-error);
+  padding: 8px 12px;
+  border-radius: 4px;
 }
-.form-error a { color: #E07A5A; text-decoration: underline; }
+.form-error a { color: var(--state-error); text-decoration: underline; }
 
 .btn-submit {
   width: 100%;
   padding: 14px;
-  background: #C8902A;
-  color: #FFFFFF;
+  background: var(--accent-primary);
+  color: var(--on-accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
   margin-top: 4px;
-  font-family: Inter, sans-serif;
 }
 .btn-submit:hover:not(:disabled) {
-  background: #B07A20;
+  background: var(--accent-dark);
   transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(200, 144, 42, 0.3);
+  box-shadow: 0 4px 16px var(--accent-glow);
 }
 .btn-submit:active:not(:disabled) { transform: translateY(0); box-shadow: none; }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -347,57 +228,50 @@ onMounted(async () => {
   gap: 20px;
   margin-top: 20px;
   font-size: 13px;
-  font-family: Inter, sans-serif;
 }
 .form-footer a {
-  color: var(--auth-link);
+  color: var(--text-muted);
   text-decoration: none;
   transition: color 0.15s;
 }
-.form-footer a:hover { color: var(--auth-form-text); }
+.form-footer a:hover { color: var(--accent-primary); }
 
 .form-divider {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 24px 0;
-  color: var(--auth-muted);
+  color: var(--text-dim);
   font-size: 12px;
-  font-family: Inter, sans-serif;
 }
 .form-divider::before,
 .form-divider::after {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--auth-divider);
+  background: var(--border-default);
 }
 
 .btn-guest {
   width: 100%;
   padding: 12px;
   background: transparent;
-  color: var(--auth-link);
-  border: 1px solid var(--auth-input-border);
-  border-radius: 6px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
   font-size: 14px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
-  font-family: Inter, sans-serif;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .btn-guest:hover:not(:disabled) {
-  background: var(--auth-input-bg);
-  border-color: var(--auth-brand-border);
-  color: var(--auth-form-text);
-  transform: translateY(-1px);
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
-.btn-guest:active:not(:disabled) { transform: translateY(0); }
 .btn-guest:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ---- 响应式 ---- */
 @media (max-width: 768px) {
-  .auth-layout { grid-template-columns: 1fr; }
-  .auth-brand { display: none; }
   .auth-form-area { padding: 60px 24px; }
 }
 

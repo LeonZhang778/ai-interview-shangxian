@@ -13,21 +13,21 @@
         </div>
 
         <form v-if="registerEnabled" @submit.prevent="handleRegister" class="auth-form">
-          <div class="field-row">
-            <div class="field">
-              <label for="last_name">姓</label>
-              <input id="last_name" v-model="form.last_name" placeholder="姓" required />
-            </div>
-            <div class="field">
-              <label for="first_name">名</label>
-              <input id="first_name" v-model="form.first_name" placeholder="名" required />
-            </div>
+          <div class="field">
+            <label for="full_name">姓名</label>
+            <input
+              id="full_name"
+              v-model="form.full_name"
+              placeholder="如：张三"
+              autocomplete="name"
+              required
+            />
           </div>
 
           <div class="field">
             <label for="email">邮箱</label>
             <div class="email-row">
-              <input id="email" v-model="form.email" type="email" placeholder="your@email.com" required />
+              <input id="email" v-model="form.email" type="email" placeholder="your@email.com" autocomplete="email" required />
               <button type="button" class="btn-code" :disabled="sendCooldown > 0 || sendingCode" @click="handleSendCode">
                 {{ sendCooldown > 0 ? sendCooldown + 's' : sendingCode ? '发送中…' : '发送验证码' }}
               </button>
@@ -36,19 +36,17 @@
 
           <div class="field">
             <label for="code">验证码</label>
-            <input id="code" v-model="form.code" type="text" placeholder="6 位验证码" maxlength="6" required class="code-input" />
+            <input id="code" v-model="form.code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" maxlength="6" required class="code-input" />
           </div>
 
           <div class="field">
             <label for="password">密码</label>
-            <input id="password" v-model="form.password" type="password" placeholder="设置密码" autocomplete="new-password" required />
+            <input id="password" v-model="form.password" type="password" placeholder="至少 8 位，含字母和数字" autocomplete="new-password" minlength="8" required />
+            <p class="field-hint">至少 8 位，需包含字母和数字</p>
           </div>
 
-          <div v-if="error" class="form-error" role="alert">
-            {{ error }}<span v-if="error.includes('验证码') || error.includes('参数')"
-              >，若有疑问请 <a href="mailto:1448203623@qq.com">反馈</a></span>
-          </div>
-          <p v-if="success" class="form-success">{{ success }}</p>
+          <div v-if="error" class="form-error" role="alert">{{ error }}</div>
+          <p v-if="success" class="form-success" role="status">{{ success }}</p>
 
           <button type="submit" class="btn-submit" :disabled="loading">
             {{ loading ? '注册中…' : '注册' }}
@@ -72,7 +70,7 @@ import { getSiteInfo } from '../api/config'
 
 const router = useRouter()
 const authStore = useAuthStore()
-const form = reactive({ first_name: '', last_name: '', email: '', password: '', code: '' })
+const form = reactive({ full_name: '', email: '', password: '', code: '' })
 const error = ref('')
 const success = ref('')
 const loading = ref(false)
@@ -105,15 +103,21 @@ async function handleSendCode() {
 }
 
 async function handleRegister() {
-  if (!form.first_name || !form.last_name) { error.value = '请填写姓名'; return }
+  if (!form.full_name.trim()) { error.value = '请填写姓名'; return }
   if (!form.email) { error.value = '请填写邮箱'; return }
   if (!form.code || form.code.length !== 6) { error.value = '请输入 6 位验证码'; return }
   if (!form.password) { error.value = '请填写密码'; return }
+  if (form.password.length < 8) { error.value = '密码至少 8 位'; return }
   error.value = ''; success.value = ''; loading.value = true
+  // 单字段「姓名」→ 后端仍收 first_name / last_name：
+  // 中文姓名习惯为「姓+名」，首字为姓，其余为名（复姓无法从前端无歧义拆分，故首字取姓）。
+  const name = form.full_name.trim()
+  const last_name = name.slice(0, 1)
+  const first_name = name.slice(1) || name.slice(0, 1)
   try {
     const data = await register({
-      first_name: form.first_name,
-      last_name: form.last_name,
+      first_name,
+      last_name,
       email: form.email,
       password: form.password,
       code: form.code
@@ -140,119 +144,13 @@ onUnmounted(() => { if (cooldownTimer) clearInterval(cooldownTimer) })
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&display=swap');
-
-/* ---- 局部变量 — 深色模式 ---- */
+/* ============================================================
+   注册页 —— 与登录页共用同一套暖纸色板与表单规格
+   ============================================================ */
 .auth-layout {
-  --auth-brand-bg: #131620;
-  --auth-brand-border: #252836;
-  --auth-title: #E8E4DC;
-  --auth-subtitle: #C8C0B4;
-  --auth-muted: #9A9080;
-  --auth-form-bg: #0D0F14;
-  --auth-input-bg: #141620;
-  --auth-input-border: #2A2D3A;
-  --auth-input-text: #E8E4DC;
-  --auth-input-placeholder: #3E3E50;
-  --auth-form-text: #E8E4DC;
-  --auth-form-sub: #7A7268;
-  --auth-link: #9A9080;
-  --auth-divider: #252836;
-
   display: flex;
   min-height: 100vh;
-  background: var(--auth-form-bg);
-}
-
-/* ---- 浅色主题覆盖 ---- */
-:root[data-theme="light"] .auth-layout {
-  --auth-brand-bg: #1C1612;
-  --auth-brand-border: #2A2520;
-  --auth-title: #F0EDE8;
-  --auth-subtitle: #C8B89A;
-  --auth-muted: #8A7868;
-  --auth-form-bg: #F5F3EE;
-  --auth-input-bg: #FFFFFF;
-  --auth-input-border: #DDD9D2;
-  --auth-input-text: #1C1612;
-  --auth-input-placeholder: #B0AAA4;
-  --auth-form-text: #1C1612;
-  --auth-form-sub: #7A6E64;
-  --auth-link: #8A8480;
-  --auth-divider: #DDD9D2;
-}
-
-/* ---- 左侧品牌 ---- */
-.auth-brand {
-  background: var(--auth-brand-bg);
-  border-right: 1px solid var(--auth-brand-border);
-  display: flex;
-  align-items: center;
-  padding: 60px 48px;
-  position: relative;
-  overflow: hidden;
-}
-
-/* 右下角装饰圆圈 */
-.auth-brand::after {
-  content: '';
-  position: absolute;
-  right: -60px; bottom: -60px;
-  width: 200px; height: 200px;
-  border-radius: 50%;
-  border: 1px solid var(--auth-brand-border);
-  opacity: 0.6;
-}
-
-.brand-inner { max-width: 280px; position: relative; z-index: 1; }
-
-.brand-name {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  color: #C8902A;
-  letter-spacing: 0.16em;
-  margin: 0 0 28px;
-  font-family: Inter, sans-serif;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border: 1px solid rgba(200, 144, 42, 0.35);
-  border-radius: 3px;
-}
-
-.brand-tagline {
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 44px;
-  font-weight: 700;
-  line-height: 1.12;
-  color: var(--auth-title);
-  margin: 0 0 24px;
-  letter-spacing: -0.025em;
-}
-
-.brand-divider {
-  width: 32px; height: 2px;
-  background: #C8902A;
-  margin: 0 0 28px;
-}
-
-.brand-points { list-style: none; display: grid; gap: 16px; padding: 0; }
-
-.brand-points li {
-  font-size: 13px;
-  color: var(--auth-subtitle);
-  line-height: 1.6;
-  padding-left: 16px;
-  position: relative;
-  font-family: Inter, sans-serif;
-}
-
-.brand-points li::before {
-  content: '';
-  position: absolute;
-  left: 0; top: 9px;
-  width: 6px; height: 1px;
-  background: #C8902A;
+  background: var(--bg);
 }
 
 /* ---- 右侧表单 ---- */
@@ -262,25 +160,24 @@ onUnmounted(() => { if (cooldownTimer) clearInterval(cooldownTimer) })
   justify-content: center;
   flex: 1;
   padding: 60px 40px;
-  background: var(--auth-form-bg);
+  background: var(--bg);
 }
 
-.auth-form-wrap { width: 100%; max-width: 380px; }
+.auth-form-wrap { width: 100%; max-width: var(--container-form); }
 
 .form-title {
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
   font-size: 30px;
-  font-weight: 700;
-  color: var(--auth-form-text);
+  font-weight: 600;
+  color: var(--text-primary);
   margin: 0 0 8px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .form-sub {
   font-size: 14px;
-  color: var(--auth-form-sub);
+  color: var(--text-secondary);
   margin: 0 0 28px;
-  font-family: Inter, sans-serif;
 }
 
 .auth-form { display: grid; gap: 16px; }
@@ -290,33 +187,36 @@ onUnmounted(() => { if (cooldownTimer) clearInterval(cooldownTimer) })
 .field { display: grid; gap: 7px; }
 
 .field label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--auth-muted);
-  letter-spacing: 0.08em;
-  font-family: Inter, sans-serif;
-  text-transform: uppercase;
+  color: var(--text-secondary);
+  letter-spacing: 0.06em;
 }
 
 .field input {
   padding: 12px 14px;
-  border: 1px solid var(--auth-input-border);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  background: var(--auth-input-bg);
-  color: var(--auth-input-text);
+  background: var(--bg-input);
+  color: var(--text-primary);
   font-size: 15px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   width: 100%;
-  font-family: Inter, sans-serif;
 }
 
-.field input::placeholder { color: var(--auth-input-placeholder); }
+.field input::placeholder { color: var(--text-dim); }
+
+.field-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0;
+  line-height: 1.5;
+}
 
 .field input:focus {
-  border-color: #C8902A;
-  box-shadow: 0 0 0 3px rgba(200, 144, 42, 0.14);
-  transform: translateY(-1px);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .code-input { font-size: 20px; letter-spacing: 6px; font-weight: 700; text-align: center; }
@@ -327,71 +227,70 @@ onUnmounted(() => { if (cooldownTimer) clearInterval(cooldownTimer) })
 .btn-code {
   flex-shrink: 0;
   padding: 0 14px;
-  border: 1px solid var(--auth-input-border);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  background: var(--auth-input-bg);
-  color: var(--auth-muted);
+  background: var(--bg-input);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
   white-space: nowrap;
-  font-family: Inter, sans-serif;
 }
 .btn-code:hover:not(:disabled) {
-  border-color: #C8902A;
-  color: var(--auth-form-text);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
 }
 .btn-code:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .form-error {
   font-size: 13px;
-  color: #E07A5A;
+  color: var(--state-error);
   line-height: 1.5;
-  font-family: Inter, sans-serif;
+  background: var(--red-bg);
+  border-left: 3px solid var(--state-error);
+  padding: 8px 12px;
+  border-radius: 4px;
 }
-.form-error a { color: #E07A5A; text-decoration: underline; }
+.form-error a { color: var(--state-error); text-decoration: underline; }
 
-.form-success { font-size: 13px; color: #5A9A70; font-family: Inter, sans-serif; }
+.form-success { font-size: 13px; color: var(--state-success); }
 
 .btn-submit {
   width: 100%;
   padding: 14px;
-  background: #C8902A;
-  color: #FFFFFF;
+  background: var(--accent-primary);
+  color: var(--on-accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
   margin-top: 4px;
-  font-family: Inter, sans-serif;
 }
 .btn-submit:hover:not(:disabled) {
-  background: #B07A20;
+  background: var(--accent-dark);
   transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(200, 144, 42, 0.3);
+  box-shadow: 0 4px 16px var(--accent-glow);
 }
 .btn-submit:active:not(:disabled) { transform: translateY(0); box-shadow: none; }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.form-footer { margin-top: 18px; font-size: 13px; font-family: Inter, sans-serif; }
+.form-footer { margin-top: 18px; font-size: 13px; }
 .form-footer a {
-  color: var(--auth-link);
+  color: var(--text-muted);
   text-decoration: none;
   transition: color 0.15s;
 }
-.form-footer a:hover { color: var(--auth-form-text); }
+.form-footer a:hover { color: var(--accent-primary); }
 
 .reg-closed { text-align: center; padding: 12px 0; }
-.reg-closed p { font-size: 14px; color: var(--auth-form-sub); line-height: 1.6; margin-bottom: 24px; }
-.back-link { display: block; margin-top: 12px; font-size: 13px; color: var(--auth-link); text-decoration: none; }
-.back-link:hover { color: var(--auth-form-text); }
+.reg-closed p { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 24px; }
+.back-link { display: block; margin-top: 12px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+.back-link:hover { color: var(--accent-primary); }
 
 @media (max-width: 768px) {
-  .auth-layout { grid-template-columns: 1fr; }
-  .auth-brand { display: none; }
   .auth-form-area { padding: 60px 24px; }
 }
 

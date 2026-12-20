@@ -90,7 +90,7 @@
         </div>
         <div class="ip-stat">
           <span class="active-num">{{ geo.unique_ips ?? '—' }}</span>
-          <span class="active-label">独立 IP 数</span>
+          <span class="active-label">独立 IP 数（摘要去重）</span>
         </div>
       </div>
     </div>

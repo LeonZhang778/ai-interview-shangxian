@@ -147,6 +147,11 @@ defineProps({
 <style scoped>
 .ill {
   display: block;
+  /* display:block 的元素不吃父级的 text-align:center，
+     必须自己居中，否则会贴在容器左内边距处（插画偏左的根因）。 */
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--text-dim);
 }
 .ill-float {
   animation: ill-float 3.2s ease-in-out infinite alternate;

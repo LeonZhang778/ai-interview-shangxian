@@ -1,4 +1,5 @@
 import asyncio
+import json
 import sys
 import types
 from decimal import Decimal
@@ -28,11 +29,11 @@ except ModuleNotFoundError:
 from sqlalchemy.exc import IntegrityError, MultipleResultsFound
 from sqlalchemy.sql.elements import BindParameter
 
-from app.graphs.nodes.interview_nodes import evaluate_node, persist_interview_turn_node
+from app.modules.interview.graph.nodes.interview_nodes import evaluate_node, persist_interview_turn_node
 from app.models.interview import Interview
 from app.models.interview_message import InterviewMessage
-from app.services.client.ai_service import AIService
-from app.services.client.interview_report_service import interview_report_service
+from app.infrastructure.ai.service import AIService
+from app.modules.report.service import interview_report_service
 
 
 def _iter_leaf_criteria(clause):
@@ -125,6 +126,9 @@ class _FakeDb:
 
     async def commit(self):
         self.commits += 1
+        for index, item in enumerate(self.added):
+            if isinstance(item, InterviewMessage) and item.id is None:
+                item.id = 100 + index
 
 
 def test_evaluate_node_long_answer_with_skip_keyword_still_calls_ai(monkeypatch):
@@ -199,7 +203,9 @@ def test_fallback_evaluate_does_not_misjudge_long_answers():
     )
     assert len(long_answer) > AIService.MAX_SKIP_KEYWORD_LEN
     long_result = AIService._fallback_evaluate(long_answer)
-    assert long_result["score"] == 5.0
+    assert long_result["score"] is None
+    assert long_result["status"] == "pending"
+    assert long_result["fallback_level"] == 3
     assert long_result["skip_type"] is None
 
     short_result = AIService._fallback_evaluate("不会")
@@ -223,8 +229,10 @@ def test_evaluate_node_ai_failure_falls_back_without_fatal_error(monkeypatch):
         "chunk_queue": None,
     }))
 
-    assert result["score"] == 5.0
+    assert result["score"] is None
     assert result["evaluation"]["fallback"] is True
+    assert result["evaluation"]["status"] == "pending"
+    assert result["evaluation"]["fallback_level"] == 3
     assert result["evaluation"]["error"] == "llm unavailable"
     assert "error" not in result
 
@@ -237,7 +245,7 @@ def _stub_notification(monkeypatch, calls=None):
     （1 次提交）会通过，CI 没有 Redis 走降级路径（2 次提交）就失败。
     CI 与本地都要能跑，所以这是必须的隔离，不是可选的优化。
     """
-    from app.services.client import notification_service as notification_module
+    from app.modules.notification import service as notification_module
 
     async def _noop(*args, **kwargs):
         if calls is not None:
@@ -253,7 +261,7 @@ def _stub_post_commit_side_effects(monkeypatch):
     interview_report_service），因此不再需要在这里 stub；报告投递本身必须 stub，
     否则会真的去连 broker。
     """
-    from app.services.client import interview_report_service as report_module
+    from app.modules.report import service as report_module
 
     async def _noop(*args, **kwargs):
         return None
@@ -388,6 +396,56 @@ def test_persist_interview_turn_duplicate_answer_does_not_advance_again():
     assert result["result"]["next_question"] == "Q2"
 
 
+def test_persist_updates_preaccepted_answer_in_place_and_advances_once(monkeypatch):
+    _stub_post_commit_side_effects(monkeypatch)
+    interview = Interview(
+        id=11,
+        user_id=12,
+        target_position="后端开发",
+        status="in_progress",
+        current_question_index=0,
+        questions_data=[{"question": "Q1"}, {"question": "Q2"}],
+    )
+    accepted_answer = InterviewMessage(
+        id=501,
+        interview_id=11,
+        role="candidate",
+        content="已经先行保存的答案",
+        question_index=0,
+        score=None,
+        score_details={"status": "pending", "stage": "initial_evaluation"},
+    )
+    db = _FakeDb(interview, [accepted_answer])
+
+    result = asyncio.run(persist_interview_turn_node({
+        "db": db,
+        "interview_id": 11,
+        "user_id": 12,
+        "current_index": 0,
+        "answer_message_id": 501,
+        "is_finished": False,
+        "score": 8.5,
+        "feedback": "已完成的评估反馈",
+        "evaluation": {"status": "completed", "score": 8.5},
+        "questions": interview.questions_data,
+        "answer": "已经先行保存的答案",
+        "parsed_resume": {},
+        "target_position": "后端开发",
+        "chat_history": [],
+        "next_question": "Q2",
+    }))
+
+    candidates = [m for m in db.scored_messages + db.added if m.role == "candidate"]
+    assert len(candidates) == 1
+    assert candidates[0] is accepted_answer
+    assert float(accepted_answer.score) == 8.5
+    assert accepted_answer.feedback == "已完成的评估反馈"
+    assert interview.current_question_index == 1
+    assert db.commits == 1
+    assert result["result"]["question_index"] == 0
+    assert result["result"]["next_question"] == "Q2"
+
+
 def _stub_report_generation(monkeypatch):
     """替换真实的报告生成调用（防御性护栏）。
 
@@ -412,6 +470,7 @@ class _ConflictDb(_FakeDb):
 
     def __init__(self, interview, existing_rows, late_row=None):
         super().__init__(interview, existing_rows)
+        self.persisted_overall_score = interview.overall_score
         self._late_row = late_row
         self.rollbacks = 0
 
@@ -427,6 +486,7 @@ class _ConflictDb(_FakeDb):
 
     async def rollback(self):
         self.rollbacks += 1
+        self.interview.overall_score = self.persisted_overall_score
         # 真实会话回滚会丢弃未提交的新增对象，这里同样清掉，
         # 避免「插入失败的那条」留在结果里干扰后续查询
         self.added.clear()
@@ -457,6 +517,7 @@ def _conflict_interview_and_rows():
         target_position="后端开发",
         status="in_progress",
         current_question_index=2,
+        overall_score=Decimal("6.5"),
         questions_data=[{"question": "Q1"}, {"question": "Q2"}, {"question": "Q3"}],
     )
     prior = [
@@ -490,8 +551,8 @@ def test_persist_interview_turn_unique_violation_returns_idempotent_result(monke
     assert result["result"]["score"] == 9.0
     assert result["result"]["feedback"] == "对方先写入的评语"
     assert result["result"]["question_index"] == 2
-    # 本次请求算出的综合分（22/3）不得外泄：它对应的写入已经被回滚了
-    assert result["overall_score"] == 0.0
+    # 本次请求算出的综合分（22/3）不得外泄：冲突后应返回数据库原有综合分。
+    assert result["overall_score"] == 6.5
 
 
 def test_persist_interview_turn_unique_violation_without_existing_row_reraises(monkeypatch):
@@ -507,3 +568,212 @@ def test_persist_interview_turn_unique_violation_without_existing_row_reraises(m
         pass
     else:
         raise AssertionError("期望抛出 IntegrityError，实际静默返回")
+def test_pending_evaluation_retry_is_queued_after_database_commit(monkeypatch):
+    _stub_post_commit_side_effects(monkeypatch)
+    interview = Interview(
+        id=1,
+        user_id=10,
+        target_position="后端开发",
+        status="in_progress",
+        current_question_index=0,
+        questions_data=[{"question": "Q1"}, {"question": "Q2"}],
+    )
+    db = _FakeDb(interview)
+    queued = []
+
+    def fake_apply_async(*, args, queue, countdown):
+        assert db.commits == 1
+        queued.append((args, queue, countdown))
+
+    monkeypatch.setattr(
+        "app.modules.interview.tasks.evaluation_retry.retry_evaluation_task.apply_async",
+        fake_apply_async,
+    )
+
+    result = asyncio.run(persist_interview_turn_node({
+        "db": db,
+        "interview_id": interview.id,
+        "user_id": interview.user_id,
+        "current_index": 0,
+        "is_finished": False,
+        "score": None,
+        "feedback": "评估服务暂时不可用，系统将自动重试评估。",
+        "evaluation": {"score": None, "status": "pending", "fallback_level": 3},
+        "questions": interview.questions_data,
+        "answer": "一个尚未评分的回答",
+        "parsed_resume": {},
+        "target_position": interview.target_position,
+        "chat_history": [],
+        "next_question": "Q2",
+    }))
+
+    candidate_message = next(
+        message for message in db.added
+        if isinstance(message, InterviewMessage) and message.role == "candidate"
+    )
+    assert result["result"]["score"] is None
+    assert candidate_message.score is None
+    assert candidate_message.score_details["status"] == "pending"
+    assert queued == [([candidate_message.id], "celery", 60 * 60 * 6)]
+
+
+def test_interview_graph_stream_close_keeps_graph_running(monkeypatch):
+    import app.modules.interview.graph.interview_graph as graph_module
+
+    graph_started = asyncio.Event()
+    allow_finish = asyncio.Event()
+    graph_finished = asyncio.Event()
+
+    class _Graph:
+        async def ainvoke(self, input_data, *, context, config):
+            graph_started.set()
+            await context["chunk_queue"].put("部分评估内容")
+            await allow_finish.wait()
+            graph_finished.set()
+            return {"result": {"score": 8.0}}
+
+    monkeypatch.setattr(graph_module, "interview_graph", _Graph())
+
+    async def run():
+        stream = graph_module.interview_graph_stream({}, context={})
+        first_event = await asyncio.wait_for(anext(stream), timeout=1)
+        assert first_event == {"type": "chunk", "content": "部分评估内容"}
+        await asyncio.wait_for(graph_started.wait(), timeout=1)
+
+        await stream.aclose()
+        assert not graph_finished.is_set()
+
+        allow_finish.set()
+        await asyncio.wait_for(graph_finished.wait(), timeout=1)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+
+
+def test_sse_disconnect_keeps_answer_lock_until_graph_finishes(monkeypatch):
+    import app.modules.interview.service as interview_service_module
+    from app.models.interview import Interview
+    from app.modules.interview.service import InterviewService
+    from app.infrastructure.redis import client as redis_module
+
+    graph_started = asyncio.Event()
+    allow_finish = asyncio.Event()
+    graph_finished = asyncio.Event()
+    lock_released = asyncio.Event()
+    lock_values = {}
+    graph_calls = []
+    graph_db_instances = []
+    interview = Interview(
+        id=71,
+        user_id=19,
+        target_position="后端开发",
+        status="in_progress",
+        current_question_index=0,
+        questions_data=[{"question": "如何保证任务幂等？"}],
+    )
+
+    class _ExecuteResult:
+        def scalar_one_or_none(self):
+            return interview
+
+    class _Db:
+        async def execute(self, query):
+            return _ExecuteResult()
+
+        async def refresh(self, instance):
+            return None
+
+    class _SessionContext:
+        async def __aenter__(self):
+            return _Db()
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            return False
+
+    class _Redis:
+        async def set(self, key, token, *, nx, ex):
+            if key in lock_values:
+                return None
+            lock_values[key] = token
+            return True
+
+        async def eval(self, script, key_count, key, token, *args):
+            if script == InterviewService._ANSWER_LOCK_RELEASE_SCRIPT:
+                if lock_values.get(key) == token:
+                    del lock_values[key]
+                    lock_released.set()
+                    return 1
+                return 0
+            return int(lock_values.get(key) == token)
+
+    class _RedisClient:
+        redis = _Redis()
+
+    class _Graph:
+        async def ainvoke(self, input_data, *, context, config):
+            graph_calls.append((input_data, config))
+            graph_db_instances.append(context["db"])
+            await context["chunk_queue"].put("评估中")
+            graph_started.set()
+            await allow_finish.wait()
+            graph_finished.set()
+            return {"result": {"score": 8.5, "feedback": "结果已保存", "question_index": 0}}
+
+    persisted_answers = []
+
+    async def _persist_pending_answer(db, user_id, interview_id, question_index, answer):
+        persisted_answers.append((interview_id, question_index, answer))
+        return 9001
+
+    async def _no_existing_duplicate(db, interview, answer):
+        return None
+
+    monkeypatch.setattr(interview_service_module, "get_session_local", lambda: _SessionContext)
+    monkeypatch.setattr(interview_service_module, "interview_graph", _Graph())
+    monkeypatch.setattr(InterviewService, "_persist_pending_answer", _persist_pending_answer)
+    monkeypatch.setattr(InterviewService, "_get_duplicate_submission_result", _no_existing_duplicate)
+    monkeypatch.setattr(InterviewService, "ANSWER_LOCK_RENEW_INTERVAL_SECONDS", 60.0)
+    monkeypatch.setattr(InterviewService, "ANSWER_LOCK_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr(redis_module, "redis_client", _RedisClient())
+
+    async def run():
+        request_db = _Db()
+        first_stream = InterviewService.submit_answer_stream(
+            request_db, user_id=19, interview_id=71, answer="用唯一键约束重复写入"
+        )
+        accepted_event = await asyncio.wait_for(anext(first_stream), timeout=1)
+        accepted_payload = json.loads(accepted_event.removeprefix("data: ").strip())
+        assert accepted_payload["type"] == "accepted"
+        assert accepted_payload["message_id"] == 9001
+        assert persisted_answers == [(71, 0, "用唯一键约束重复写入")]
+        first_event = await asyncio.wait_for(anext(first_stream), timeout=1)
+        assert json.loads(first_event.removeprefix("data: ").strip())["type"] == "chunk"
+        await asyncio.wait_for(graph_started.wait(), timeout=1)
+        assert graph_calls[0][0]["answer_message_id"] == 9001
+
+        lock_key = InterviewService._answer_lock_key(71, 0)
+        assert lock_key in lock_values
+        assert graph_db_instances[0] is not request_db
+        assert InterviewService.ANSWER_LOCK_TTL_SECONDS == 180
+        await first_stream.aclose()
+        assert lock_key in lock_values
+
+        second_stream = InterviewService.submit_answer_stream(
+            request_db, user_id=19, interview_id=71, answer="用唯一键约束重复写入"
+        )
+        second_event = await asyncio.wait_for(anext(second_stream), timeout=1)
+        second_payload = json.loads(second_event.removeprefix("data: ").strip())
+        assert second_payload["type"] == "error"
+        assert "仍在进行中" in second_payload["content"]
+        await second_stream.aclose()
+        assert len(graph_calls) == 1
+        assert lock_key in lock_values
+
+        allow_finish.set()
+        await asyncio.wait_for(graph_finished.wait(), timeout=1)
+        await asyncio.wait_for(lock_released.wait(), timeout=1)
+        await asyncio.sleep(0)
+        assert lock_key not in lock_values
+        assert len(graph_calls) == 1
+
+    asyncio.run(run())

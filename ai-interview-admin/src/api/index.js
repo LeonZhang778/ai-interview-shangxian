@@ -10,7 +10,36 @@ export const authApi = {
 export const userApi = {
   list: (params) => api.get('/users', { params }),
   stats: () => api.get('/users/stats'),
-  toggleActive: (id) => api.put(`/users/${id}/toggle-active`)
+  toggleActive: (id) => api.put(`/users/${id}/toggle-active`),
+  cleanupGuests: (days) => api.delete('/users/guests/cleanup', { params: { days } })
+}
+
+export const resumeApi = {
+  list: (params) => api.get('/resumes', { params }),
+  detail: (id) => api.get(`/resumes/${id}`),
+  original: (id, signal) => api.get(`/resumes/${id}/original`, { responseType: 'blob', signal })
+}
+
+export const aiProviderApi = {
+  list: (params) => api.get('/ai-providers', { params }),
+  detail: (id) => api.get(`/ai-providers/${id}`),
+  create: (data) => api.post('/ai-providers', data),
+  update: (id, data) => api.put(`/ai-providers/${id}`, data),
+  delete: (id) => api.delete(`/ai-providers/${id}`),
+  testConnection: (data) => api.post('/ai-providers/test-connection', data),
+  fetchModels: (data) => api.post('/ai-providers/fetch-models', data),
+  addModel: (id, data) => api.post(`/ai-providers/${id}/add-model`, data),
+  deactivateVoice: (id) => api.post(`/ai-providers/${id}/voice/deactivate`),
+  checkVoice: (id) => api.post(`/ai-providers/${id}/voice/check`),
+  testVoice: (id) => api.post(`/ai-providers/${id}/voice/test`),
+  voiceTicket: (id) => api.post(`/ai-providers/${id}/voice/ticket`),
+  activate: (id) => api.post(`/ai-providers/${id}/activate`)
+}
+
+export const mediaTaskApi = {
+  list: (params) => api.get('/media/tasks', { params }),
+  retry: (id) => api.post(`/media/tasks/${id}/retry`),
+  terminate: (id) => api.post(`/media/tasks/${id}/terminate`)
 }
 
 export const interviewApi = {
@@ -64,7 +93,7 @@ export const analyticsApi = {
   overview: () => api.get('/analytics/overview'),
   userTrend: (days) => api.get('/analytics/user-trend', { params: { days } }),
   interviewTrend: (days) => api.get('/analytics/interview-trend', { params: { days } }),
-  pageviewTrend: (days) => api.get('/analytics/pageview-trend', { params: { days } }),
+  pageviewTrend: (days) => api.get('/analytics/pv-trend', { params: { days } }),
   geoDistribution: () => api.get('/analytics/geo-distribution'),
   activeUsers: () => api.get('/analytics/active-users')
 }

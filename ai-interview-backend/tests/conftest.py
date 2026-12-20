@@ -1,7 +1,6 @@
 """pytest 标记自动分配（主规范 §8：unit / integration / evaluation / load 四类标签）。
 
 - 既有测试按文件名映射到 unit / integration（MARKER_BY_FILE）。
-- evaluation / load 类测试在各自文件内用 pytestmark 显式声明，不在此映射。
 """
 from pathlib import Path
 
@@ -16,7 +15,6 @@ MARKER_BY_FILE = {
     "test_config_secret_key.py": "unit",
     "test_document_export_service.py": "unit",
     "test_evaluation_service.py": "unit",
-    "test_example.py": "unit",
     "test_file_names.py": "unit",
     "test_interview_checkpoint.py": "integration",
     "test_interview_concurrency_limit.py": "integration",
@@ -35,7 +33,7 @@ MARKER_BY_FILE = {
     "test_resume_async_tasks.py": "integration",
 }
 
-_ALL_TAGS = {"unit", "integration", "evaluation", "load"}
+_ALL_TAGS = {"unit", "integration"}
 
 
 def pytest_collection_modifyitems(items):

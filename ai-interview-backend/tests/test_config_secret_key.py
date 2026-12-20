@@ -36,7 +36,9 @@ def test_production_accepts_strong_secret_key():
     assert settings.SECRET_KEY == key
 
 
-def test_development_keeps_default_for_local_convenience():
+def test_development_keeps_default_for_local_convenience(monkeypatch, tmp_path):
     """非生产环境不应因弱密钥而无法启动，避免影响本地开发与测试。"""
+    # Avoid loading developer machine credentials from the repository .env.
+    monkeypatch.chdir(tmp_path)
     settings = Settings(ENV="development")
     assert settings.SECRET_KEY == WEAK

@@ -216,3 +216,14 @@ export function updateNotebook(id, data) {
 export function deleteNotebook(id) {
   return api.delete(`/notebooks/${id}`)
 }
+
+export const getMistakes = params => api.get('/learning-notes/mistakes', { params })
+export const getMistake = id => api.get(`/learning-notes/mistakes/${id}`)
+
+export const getAttempts = (id, before) => api.get(`/learning-notes/mistakes/${id}/attempts`, { params: { before } })
+export const saveAttempt = (id, data) => api.post(`/learning-notes/mistakes/${id}/attempts`, data)
+
+export const getAttempt = (id, attempt) => api.get(`/learning-notes/mistakes/${id}/attempts/${attempt}`)
+export const evaluateAttempt = (id, attempt, generation) => api.post(
+  `/learning-notes/mistakes/${id}/attempts/${attempt}/evaluation`, null, { params: { generation } },
+)

@@ -35,9 +35,9 @@ class Interview(BaseModel):
     questions_data = Column(JSONB, nullable=True)  # AI 生成的面试题目
     overall_score = Column(DECIMAL(3, 1), nullable=True)
     report = Column(Text, nullable=True)  # 最终评估报告 JSON
-    share_token = Column(String(32), unique=True, nullable=True)
+    share_token = Column(String(32), unique=True, index=True, nullable=True)
     is_shared = Column(Boolean, default=False)
-    shared_at = Column(DateTime, nullable=True)
+    shared_at = Column(DateTime(timezone=True), nullable=True)
 
     # 关联关系
     user = relationship("User", backref="interviews")

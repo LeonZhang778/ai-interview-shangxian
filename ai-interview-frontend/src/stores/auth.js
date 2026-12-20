@@ -45,15 +45,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('token', newToken)
   }
 
-  async function logout() {
-    // 调用后端 logout 接口销毁 refresh token
-    if (refreshTokenValue.value) {
-      try {
-        await logoutApi(refreshTokenValue.value)
-      } catch (_) {
-        // 静默失败，不影响本地登出
-      }
-    }
+  function clearLocalAuth() {
     token.value = ''
     refreshTokenValue.value = ''
     userEmail.value = ''
@@ -70,5 +62,17 @@ export const useAuthStore = defineStore('auth', () => {
     isGuest.value = false
   }
 
-  return { token, refreshToken: refreshTokenValue, userEmail, userId, userName, userAvatar, isGuest, isLoggedIn, setAuth, setUserInfo, updateToken, logout }
+  async function logout() {
+    // 调用后端 logout 接口销毁 refresh token
+    if (refreshTokenValue.value) {
+      try {
+        await logoutApi(refreshTokenValue.value)
+      } catch (_) {
+        // 静默失败，不影响本地登出
+      }
+    }
+    clearLocalAuth()
+  }
+
+  return { token, refreshToken: refreshTokenValue, userEmail, userId, userName, userAvatar, isGuest, isLoggedIn, setAuth, setUserInfo, updateToken, clearLocalAuth, logout }
 })

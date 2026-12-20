@@ -3,10 +3,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, Literal
 from datetime import datetime
 
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.schemas.backoffice.waiting_list import WaitingListItemResponse
-from app.services.backoffice.waiting_list import waiting_list_service
-from app.api.backoffice.deps import get_current_admin
+from app.modules.backoffice.waiting_list import waiting_list_service
+from app.api.backoffice.deps import require_superadmin
+from app.shared.audit import log_audit
 from app.models.admin import Admin
 from app.schemas.paginator import Paginator
 
@@ -29,7 +30,7 @@ async def list_waiting_list(
     sort_by: str = Query('created_at', description="Sort field: 'created_at', 'email', 'university'"),
     sort_order: str = Query('desc', description="Sort order: 'asc' or 'desc'"),
     db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
+    current_admin: Admin = Depends(require_superadmin)
 ):
     """
     Get waiting list with pagination, search, and filters
@@ -62,4 +63,5 @@ async def list_waiting_list(
     result = await paginator.paginate(page, per_page)
     result = result.map(WaitingListItemResponse)
 
+    await log_audit(db, current_admin.id, "list", "waiting_list")
     return result.response()

@@ -52,6 +52,10 @@ export function updateMyExperience(id, data) {
   return api.put(`/experiences/my/submissions/${id}`, data)
 }
 
+export function deleteMyExperience(id) {
+  return api.delete(`/experiences/my/submissions/${id}`)
+}
+
 // ==================== 收藏夹分组 ====================
 
 export function getMyCollections(params) {

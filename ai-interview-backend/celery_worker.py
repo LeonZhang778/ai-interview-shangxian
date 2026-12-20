@@ -1,4 +1,4 @@
-from app.core.celery_app import celery_app
+from app.workers.celery_app import celery_app
 
 if __name__ == '__main__':
     # This file is used to start Celery workers

@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.schemas.waiting_list import (
     WaitingListSubmitRequest,
     WaitingListSubmitResponse,
     WaitingListResendRequest,
     WaitingListVerifyResponse
 )
-from app.services.client.waiting_list import waiting_list_service
+from app.modules.waiting_list.service import waiting_list_service
 from app.schemas.response import ApiResponse
 
 router = APIRouter()

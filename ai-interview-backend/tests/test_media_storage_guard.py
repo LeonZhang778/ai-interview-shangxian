@@ -12,7 +12,7 @@ from app.api.client.v1.media.files import (
     parse_positive_int,
     truncate_filename,
 )
-from app.schedule.jobs.media_cleanup import (
+from app.modules.media.cleanup import (
     should_hard_delete,
     should_purge_expired,
 )

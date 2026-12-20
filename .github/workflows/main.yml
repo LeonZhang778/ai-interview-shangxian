@@ -4,11 +4,10 @@ on:
   push:
     branches: [main]
 
-# 同一分支只保留最新一次部署：新推送自动取消仍在排队或运行中的旧运行。
-# 背景：曾出现构建卡死 30-56 分钟未结束、被后续推送顶掉的情况，白白占用 runner 与 Actions 配额。
+# 已开始的发布不能在备份或迁移中途被下一次推送取消。
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   IMAGE_REPOSITORY: ${{ secrets.ACR_REGISTRY }}/rwkkyyds-ai-interviews/ai-interviews-shangxian
@@ -79,9 +78,6 @@ jobs:
           done
 
       # ---------------- 质量门禁（失败即阻断部署） ----------------
-      # 背景：此前唯一的「质量检查」是 eval_gate.py，而它自己复制了一份评分逻辑、
-      # 从不 import 生产代码，因此恒过 —— 线上「正常技术回答被判 4 分」的 bug 就是
-      # 这样一路绿灯进生产的。现在改为三道真门禁：ruff / pytest / 直测生产代码的评测。
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -103,6 +99,14 @@ jobs:
       - name: Backend tests (including Redis checkpoint integration)
         working-directory: ai-interview-backend
         env:
+          ENV: development
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: ai_interview_ci
+          RUN_PRIVACY_DB_TESTS: "1"
+          RUN_OUTBOX_DB_TESTS: "1"
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: "6379"
           REDIS_PASSWORD: ""
@@ -127,12 +131,7 @@ jobs:
           set -Eeuo pipefail
           echo "=== 全新空库执行 alembic upgrade head ==="
           python -m alembic upgrade head
-          echo "=== 校验迁移结果与模型定义是否一致 ==="
-          python scripts/check_migration_state.py
-
-      - name: Evaluation gate
-        working-directory: ai-interview-backend
-        run: python scripts/eval_gate.py
+          python -m alembic check
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -143,9 +142,8 @@ jobs:
             ai-interview-frontend/package-lock.json
             ai-interview-admin/package-lock.json
 
-      # 只做「能否构建成功」的编译校验，构建产物写到临时目录，不触碰仓库里被 Git 跟踪的
-      # dist/（线上前端由宿主机目录挂载 dist，是否更新由本地重建决定，CI 不参与）。
-      - name: Frontend build check
+      # 两端产物随同一 SHA 的应用镜像发布，不依赖仓库中的历史 dist。
+      - name: Build and test frontend and admin
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: |
@@ -155,10 +153,13 @@ jobs:
             (
               cd "$app"
               npm ci --no-audit --no-fund
-              npm run build -- --outDir .ci-build-check --emptyOutDir
+              out="../ai-interview-backend/release-static/${app#ai-interview-}"
+              npm run build -- --outDir "$out" --emptyOutDir
+              test -s "$out/index.html"
+              test -s "$out/voice-capture.worklet.js"
             )
-            rm -rf "$app/.ci-build-check"
           done
+          node --test ai-interview-frontend/unit-tests/*.test.js ai-interview-admin/tests/*.test.js
 
       - name: Log in to ACR
         uses: docker/login-action@v3
@@ -221,9 +222,18 @@ jobs:
             done
 
             cd /home/deploy/ai-interview
-            git stash push --include-untracked --message "deploy-$DEPLOY_COMMIT" || true
-            git pull --ff-only origin main
+            # 不把服务器上的备份、上传或本地配置收进 stash。版本不一致时在改库前退出。
+            test "$(git branch --show-current)" = main
+            # 旧工作流曾 chmod backup.sh；只忽略文件模式，不放过内容差异。
+            git -c core.fileMode=false diff --quiet HEAD -- || { echo "Tracked server files modified; aborting"; exit 1; }
+            git fetch origin main
+            test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_COMMIT"
+            git merge --ff-only "$DEPLOY_COMMIT"
+            test "$(git rev-parse HEAD)" = "$DEPLOY_COMMIT"
             cd ai-interview-backend
+            docker pull "$BACKEND_IMAGE"
+            source scripts/release-static.sh
+            prepare_release_static "$BACKEND_IMAGE"
 
             echo "Deploy commit: $DEPLOY_COMMIT"
             echo "Deploy image: $BACKEND_IMAGE"
@@ -239,7 +249,8 @@ jobs:
             mkdir -p "$backup_dir"
 
             echo "Backing up PostgreSQL..."
-            docker exec ai-interview-postgres pg_dump -U postgres -d postgres -Fc > "$backup_dir/postgres-$timestamp.dump"
+            (umask 077; docker exec ai-interview-postgres pg_dump -U postgres -d postgres -Fc > "$backup_dir/postgres-$timestamp.dump")
+            docker exec -i ai-interview-postgres pg_restore --list < "$backup_dir/postgres-$timestamp.dump" >/dev/null
             test -s "$backup_dir/postgres-$timestamp.dump"
             chmod 600 "$backup_dir/postgres-$timestamp.dump"
 
@@ -380,14 +391,13 @@ jobs:
             done
 
             echo "Validating Docker Compose configuration..."
-            compose_config="/tmp/ai-interview-compose-$timestamp.yml"
+            compose_config=$(mktemp)
+            trap 'rm -f "$compose_config"' EXIT
             docker compose config > "$compose_config"
             grep -q 'POSTGRES_USER: postgres' "$compose_config"
             grep -q 'POSTGRES_DB: postgres' "$compose_config"
             grep -q 'container_name: ai-interview-app' "$compose_config"
 
-            echo "Pulling backend image..."
-            docker pull "$BACKEND_IMAGE"
             docker image inspect "$BACKEND_IMAGE" --format 'Pulled image={{.Id}}'
 
             # --- 回滚目标：记录当前正在运行的、已验证健康的镜像 ---
@@ -522,6 +532,9 @@ jobs:
             test "$frontend_status" = 200
             test "$admin_status" = 200
             test "$api_status" = 200
+            verify_release_static https://localhost
+            docker compose up -d --no-recreate --no-deps --wait --wait-timeout 120 app celery-worker celery-beat
+            persist_release
 
             echo "Final container status:"
             docker compose ps
@@ -554,7 +567,6 @@ jobs:
             echo "Installing daily backup timer..."
             BACKUP_SCRIPT="/home/deploy/ai-interview/ai-interview-backend/scripts/backup.sh"
             if [ -f "$BACKUP_SCRIPT" ]; then
-              chmod 755 "$BACKUP_SCRIPT"
               cat > /etc/systemd/system/ai-interview-backup.service <<'UNIT'
             [Unit]
             Description=AI-Interview daily backup (postgres + redis + uploads + env)

@@ -13,3 +13,16 @@ export function uploadResume(file, targetPosition) {
 export function getResume(resumeId) {
   return api.get(`/resumes/${resumeId}`)
 }
+
+
+export function getResumes() {
+  return api.get('/resumes')
+}
+
+export function retryResumeParse(resumeId) {
+  return api.post(`/resumes/${resumeId}/retry`)
+}
+
+export function deleteResume(id) {
+  return api.delete(`/resumes/${id}`)
+}

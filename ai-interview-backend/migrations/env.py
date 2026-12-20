@@ -15,7 +15,7 @@ sys.path.append(BASE_DIR)
 
 # 导入项目配置
 from app.core.config import settings
-from app.db.models import Base
+from app.infrastructure.database.base import Base
 
 
 def import_all_models():

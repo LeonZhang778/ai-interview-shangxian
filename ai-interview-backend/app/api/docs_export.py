@@ -5,7 +5,7 @@ OpenAPI JSON 导出路由
 
 from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
-from app.configs.docs_apps import create_client_app, create_backoffice_app
+from app.core.openapi.docs_apps import create_client_app, create_backoffice_app
 import json
 
 router = APIRouter(prefix="/api-docs", tags=["API文档导出"])

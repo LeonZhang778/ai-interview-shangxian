@@ -14,11 +14,11 @@ from PIL import Image
 from app.models.resume import Resume
 from app.prompts.interview import RESUME_PARSE_PROMPT_VERSION
 from app.schemas.client.parsed_resume import ParsedResume
-from app.services.client import document_parser
-from app.services.client.ai_service import AIService
-from app.services.client import resume_service as resume_module
-from app.services.client.resume_service import ResumeService
-from app.services.common import redis as redis_module
+from app.modules.resume import document_parser
+from app.infrastructure.ai.service import AIService
+from app.modules.resume import service as resume_module
+from app.modules.resume.service import ResumeService
+from app.infrastructure.redis import client as redis_module
 
 
 def test_parsed_resume_normalizes_model_variants_and_keeps_only_known_fields():
@@ -111,7 +111,7 @@ def test_parse_resume_cache_uses_full_text_and_model_prompt_versions(monkeypatch
         }
 
     monkeypatch.setattr(redis_module, "redis_client", cache)
-    monkeypatch.setattr("app.services.client.ai_service._get_active_provider", fake_get_active_provider)
+    monkeypatch.setattr("app.infrastructure.ai.service._get_active_provider", fake_get_active_provider)
     monkeypatch.setattr(AIService, "_chat", staticmethod(fake_chat))
 
     common_prefix = "简历开头内容" * 100
@@ -147,7 +147,7 @@ def test_parse_pdf_tracks_scanned_pages_individually(monkeypatch):
             self.images = [object()] if has_image else []
             self._words = words
 
-        def extract_words(self):
+        def extract_words(self, extra_attrs=None):
             return self._words
 
         def extract_tables(self):
@@ -196,7 +196,7 @@ def test_parse_pdf_detects_poor_text_only_on_pages_with_images(monkeypatch):
             self.images = images
             self._words = words
 
-        def extract_words(self):
+        def extract_words(self, extra_attrs=None):
             return self._words
 
         def extract_tables(self):
@@ -485,6 +485,9 @@ def test_resume_service_keeps_extractable_text_when_adding_ocr(monkeypatch):
         async def execute(self, query):
             return SimpleNamespace(scalar_one_or_none=lambda: resume)
 
+        async def flush(self):
+            pass
+
         async def commit(self):
             self.commits += 1
 
@@ -493,6 +496,7 @@ def test_resume_service_keeps_extractable_text_when_adding_ocr(monkeypatch):
     parsed_document.is_scanned = True
     parsed_document.scanned_pages = [2]
     parsed_document.page_texts = ["第一页可复制的原始文字", ""]
+    monkeypatch.setattr(resume_module, "_resolve_resume_file_path", lambda value: value)
     monkeypatch.setattr(resume_module, "parse_document", lambda *args: parsed_document)
     monkeypatch.setattr(
         resume_module,
@@ -541,6 +545,9 @@ def test_resume_service_adds_docx_image_ocr_when_enabled(monkeypatch):
         async def execute(self, query):
             return SimpleNamespace(scalar_one_or_none=lambda: resume)
 
+        async def flush(self):
+            pass
+
         async def commit(self):
             pass
 
@@ -554,6 +561,7 @@ def test_resume_service_adds_docx_image_ocr_when_enabled(monkeypatch):
     parsed_document.image_payloads = [image_payload]
     parsed_document.image_count = 1
     parsed_document.has_images = True
+    monkeypatch.setattr(resume_module, "_resolve_resume_file_path", lambda value: value)
     monkeypatch.setattr(resume_module, "parse_document", lambda *args: parsed_document)
     monkeypatch.setattr(
         resume_module,

@@ -14,19 +14,19 @@ from fastapi import APIRouter, Depends, File, UploadFile, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
 from app.api.rate_limit import make_rate_limiter
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.exceptions.http_exceptions import APIException, NotFoundError
-from app.services.common.setting_service import get_setting, get_setting_bool
-from app.services.media import (
+from app.shared.exceptions.http import APIException, NotFoundError
+from app.infrastructure.database.settings import get_setting, get_setting_bool
+from app.modules.media import (
     ffprobe_service,
     format_config,
-    MediaFileRepository,
 )
-from app.services.media.observability import log_media_event, log_media_metric
+from app.modules.media.file_service import media_file_service
+from app.modules.media.observability import log_media_event, log_media_metric
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -214,7 +214,7 @@ async def upload_media_file(
             await get_setting("media_user_quota_mb", str(DEFAULT_USER_QUOTA_MB)),
             DEFAULT_USER_QUOTA_MB,
         )
-        used_bytes = await MediaFileRepository.sum_user_usage(db, current_user.id)
+        used_bytes = await media_file_service.sum_user_usage(db, user_id=current_user.id)
         quota_message = check_quota_overflow(used_bytes, file_size, quota_mb)
         if quota_message:
             raise APIException(code=10402, message=quota_message, status_code=400)
@@ -253,7 +253,7 @@ async def upload_media_file(
         if probe_info.duration_seconds is not None:
             duration_ms = int(probe_info.duration_seconds * 1000)
 
-        record = await MediaFileRepository.create(
+        record = await media_file_service.create_upload(
             db=db,
             user_id=current_user.id,
             storage_key=temp_path,  # 本地存储路径
@@ -312,7 +312,7 @@ async def get_media_file(
     db: AsyncSession = Depends(get_db),
 ):
     """查询媒体文件元数据"""
-    record = await MediaFileRepository.get_by_id(db, file_id, current_user.id)
+    record = await media_file_service.get_for_user(db, file_id=file_id, user_id=current_user.id)
     if not record:
         raise NotFoundError(message="文件不存在")
 
@@ -338,7 +338,7 @@ async def delete_media_file(
     db: AsyncSession = Depends(get_db),
 ):
     """删除媒体文件（软删除）"""
-    await MediaFileRepository.soft_delete(db, file_id, current_user.id)
+    await media_file_service.delete_for_user(db, file_id=file_id, user_id=current_user.id)
     log_media_event(
         event="media.file.cleaned",
         file_id=file_id,
@@ -358,8 +358,8 @@ async def list_media_files(
     db: AsyncSession = Depends(get_db),
 ):
     """查询用户的媒体文件列表"""
-    result = await MediaFileRepository.list_by_user(
-        db, current_user.id, page=page, size=size, media_type=media_type,
+    result = await media_file_service.list_for_user(
+        db, user_id=current_user.id, page=page, size=size, media_type=media_type,
     )
     return ApiResponse.success(data=result)
 
@@ -383,7 +383,7 @@ async def download_media_file_raw(
     db: AsyncSession = Depends(get_db),
 ):
     """流式下载媒体文件原始内容"""
-    record = await MediaFileRepository.get_by_id(db, file_id, current_user.id)
+    record = await media_file_service.get_for_user(db, file_id=file_id, user_id=current_user.id)
     if not record:
         log_media_metric("media_download_403_total", 1, {"resource": "file_raw"})
         raise NotFoundError(message="文件不存在")

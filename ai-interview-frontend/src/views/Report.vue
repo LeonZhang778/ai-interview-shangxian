@@ -1,6 +1,13 @@
 <template>
   <div class="container">
+    <nav class="report-back"><router-link :to="historyLink">← 面试记录</router-link><router-link to="/analysis">复盘总览</router-link></nav>
     <div v-if="loading" class="loading">加载报告中...</div>
+
+    <div v-else-if="loadError" class="report-pending" role="alert">
+      <p class="status-title">暂时无法载入报告</p>
+      <p class="status-hint">请检查网络连接后重试。</p>
+      <button type="button" class="btn-generate" @click="initializeReport">重新加载</button>
+    </div>
 
     <!-- 报告已改为后台生成：未就绪时给出明确状态与重试入口。
          以前这里是 `v-else-if="report"`，而 report 被赋成 {}（空对象为真值），
@@ -31,28 +38,67 @@
       </template>
     </div>
 
-    <div v-else-if="report" style="max-width:700px;margin:30px auto">
-      <!-- 总分 -->
-      <div class="card score-card">
-        <div class="score-circle">
-          <span class="score-num">{{ data.overall_score }}</span>
-          <span class="score-label">/10</span>
+    <main v-else-if="report" class="report-page">
+      <header class="report-hero card">
+        <div class="report-hero-top">
+          <div class="score-circle">
+            <template v-if="hasScore(data.overall_score)">
+              <span class="score-num">{{ formatScore(data.overall_score) }}</span>
+              <span class="score-label">/10</span>
+            </template>
+            <span v-else class="score-pending-label">未评分</span>
+          </div>
+          <div class="score-info">
+            <p class="report-section-kicker">面试报告 · {{ formatDateTime(data.created_at) }}</p>
+            <h2>{{ data.target_position || '本场面试' }}</h2>
+            <div v-if="hasScore(data.overall_score)" class="hero-state-row">
+              <span class="hero-state hero-state--success">
+                <BaseIcon name="check" :size="13" />已完成
+              </span>
+              <span class="hero-tier" :class="`tier-${scoreTier(data.overall_score).tone}`">
+                {{ scoreTier(data.overall_score).label }}
+              </span>
+            </div>
+            <p class="hire-rec" v-if="report.hire_recommendation && report.hire_recommendation !== '待定'">{{ report.hire_recommendation }}</p>
+          </div>
+          <button v-if="report.question_scores?.length" class="report-primary-action" @click="showQuestions">查看逐题复盘 ↓</button>
         </div>
-        <div class="score-info">
-          <h2>面试评估报告</h2>
-          <p class="hire-rec" v-if="report.hire_recommendation">
-            {{ report.hire_recommendation }}
-          </p>
+        <p v-if="!hasScore(data.overall_score)" class="report-state-note">本场暂无综合分，不计入复盘均分。已生成的反馈仍可查看。</p>
+        <p v-if="report.summary" class="report-summary-copy">{{ report.summary }}</p>
+
+        <section v-if="report.voice_summary" class="voice-summary" aria-label="语音互动概览">
+          <strong>语音复盘 · {{ report.voice_summary.questions }} 题</strong>
+          <span>追问 {{ report.voice_summary.probes }} 次</span>
+          <span v-if="report.voice_summary.probes">已补答 {{ report.voice_summary.answered }} 次</span>
+          <span>提示 {{ report.voice_summary.hints }} 次</span>
+          <small>主答和补答合并评分。分享报告不附带对话时间线，但可能包含回答原文和评分引用。</small>
+        </section>
+
+        <section v-if="orderedDimensions.length" class="report-snapshot" aria-label="能力概览">
+          <div class="snapshot-heading">
+            <span>能力维度</span>
+            <small>单项满分 10 分</small>
+          </div>
+          <div v-for="dimension in orderedDimensions" :key="dimension.key" class="snapshot-dimension">
+            <div class="snapshot-label">
+              <span>{{ dimension.label }}</span>
+              <strong v-if="hasScore(dimension.score)">{{ formatScore(dimension.score) }} / 10</strong>
+              <strong v-else class="snapshot-pending">评估中</strong>
+            </div>
+            <div v-if="hasScore(dimension.score)" class="snapshot-track"><span :style="{ width: `${Math.max(0, Math.min(100, Number(dimension.score) * 10))}%` }"></span></div>
+          </div>
+        </section>
+      </header>
+
+      <section class="report-next-step" v-if="report.suggestions?.length || report.weaknesses?.length">
+        <div class="next-step-copy">
+          <p class="report-section-kicker">建议从这里开始</p>
+          <h3>{{ report.suggestions?.[0] || report.weaknesses?.[0] }}</h3>
         </div>
-      </div>
+        <router-link to="/learning-notes/edit?type=mistake" class="report-practice-link">记录错题 <span aria-hidden="true">→</span></router-link>
+      </section>
 
-      <!-- 总结 -->
-      <div class="card" style="margin-top:16px" v-if="report.summary">
-        <h3 style="margin-bottom:10px;color:var(--accent-light)">总体评价</h3>
-        <p style="font-size:14px;line-height:1.8;color:var(--text-secondary)">{{ report.summary }}</p>
-      </div>
-
-      <div class="card gap-report-card" style="margin-top:16px" v-if="report.skill_coverage?.length || data.gap_analysis?.resume_gaps?.length">
+      <div class="card gap-report-card" v-if="report.skill_coverage?.length || data.gap_analysis?.resume_gaps?.length">
         <div class="gap-report-heading">
           <div>
             <h3 style="margin-bottom:4px;color:var(--accent-light)">岗位匹配与准备差距</h3>
@@ -77,110 +123,149 @@
         </ul>
       </div>
 
-      <div class="card" style="margin-top:16px" v-if="Object.keys(report.dimension_scores || {}).length">
-        <h3 style="margin-bottom:12px;color:var(--accent-light)">结构化维度评分</h3>
-        <div v-for="(score, key) in report.dimension_scores" :key="key" class="report-dimension-row">
-          <div class="coverage-label"><span>{{ dimensionLabel(key) }}</span><strong>{{ score }}/10</strong></div>
-          <div class="coverage-bar"><div class="coverage-fill" :style="{ width: `${Math.max(0, Math.min(100, score * 10))}%` }"></div></div>
-          <p v-if="report.dimension_details?.[key]?.improvement_actions?.length" class="coverage-recommendation">
-            {{ report.dimension_details[key].improvement_actions.join('；') }}
-          </p>
-        </div>
-      </div>
-
-      <!-- 优势 & 不足 -->
-      <div class="two-col" style="margin-top:16px">
+      <div class="two-col report-strengths" v-if="report.strengths?.length || report.weaknesses?.length">
         <div class="card" v-if="report.strengths?.length">
-          <h3 style="margin-bottom:10px;color:var(--green)">优势</h3>
-          <ul>
-            <li v-for="(s, i) in report.strengths" :key="i">{{ s }}</li>
-          </ul>
+          <h3 class="report-strength-title strength-title">做得好的地方</h3>
+          <ul><li v-for="(item, i) in report.strengths" :key="i">{{ item }}</li></ul>
+          <router-link to="/learning-notes" class="strength-foot-link">去学习笔记整理这些亮点 <BaseIcon name="arrow-right" :size="13" /></router-link>
         </div>
         <div class="card" v-if="report.weaknesses?.length">
-          <h3 style="margin-bottom:10px;color:var(--red)">不足</h3>
-          <ul>
-            <li v-for="(w, i) in report.weaknesses" :key="i">{{ w }}</li>
-          </ul>
+          <h3 class="report-strength-title weakness-title">值得加强</h3>
+          <ul><li v-for="(item, i) in report.weaknesses" :key="i">{{ item }}</li></ul>
+          <router-link to="/mistakes" class="strength-foot-link">查看我的错题 <BaseIcon name="arrow-right" :size="13" /></router-link>
         </div>
       </div>
 
-      <!-- 建议 -->
-      <div class="card" style="margin-top:16px" v-if="report.suggestions?.length">
-        <h3 style="margin-bottom:10px;color:var(--accent-light)">改进建议</h3>
-        <ul>
-          <li v-for="(s, i) in report.suggestions" :key="i">{{ s }}</li>
-        </ul>
-      </div>
-
-      <!-- 各题得分 -->
-      <div class="card" style="margin-top:16px" v-if="report.question_scores?.length">
-        <h3 style="margin-bottom:12px"><BaseIcon name="chart" :size="16" /> 各题得分</h3>
-        <div v-for="(q, i) in report.question_scores" :key="i" class="q-score-item">
-          <div class="q-score-header">
-            <span class="q-index">Q{{ i + 1 }}</span>
-            <span class="q-text">{{ q.question }}</span>
-            <span class="q-score" :style="{ color: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }">
-              {{ q.score }}
-            </span>
-          </div>
-          <div class="q-bar">
-            <div class="q-bar-fill" :style="{ width: (q.score * 10) + '%', background: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }"></div>
-          </div>
-          <details v-if="q.evaluation?.dimension_scores?.length" class="report-evaluation-details">
-            <summary>查看评分依据</summary>
-            <div v-for="dimension in q.evaluation.dimension_scores" :key="`${i}-${dimension.key}`" class="report-evaluation-dimension">
-              <div class="coverage-label"><span>{{ dimension.name || dimension.key }}</span><strong>{{ dimension.score }}/{{ dimension.max_score || 10 }}</strong></div>
-              <blockquote v-for="evidence in dimension.evidence" :key="`${i}-${dimension.key}-${evidence.start}`">“{{ evidence.quote }}”</blockquote>
-              <p v-if="dimension.missing_evidence?.length" class="coverage-recommendation">
-                未覆盖：{{ dimension.missing_evidence.map(item => item.description).join('；') }}
-              </p>
-              <p v-if="dimension.improvement_actions?.length" class="coverage-recommendation">
-                建议：{{ dimension.improvement_actions.join('；') }}
-              </p>
+      <!-- 逐题复盘：移到「值得加强」之后、「更多练习建议」之前，默认展开；标题带分数摘要与分数点 -->
+      <details ref="questions" class="card report-details report-details--questions" v-if="report.question_scores?.length" open>
+        <summary>
+          <span class="details-title">逐题复盘（{{ report.question_scores.length }} 题）</span>
+          <span v-if="questionSummaryText" class="details-meta">{{ questionSummaryText }}</span>
+          <span class="details-dots" aria-hidden="true">
+            <span
+              v-for="(q, i) in report.question_scores"
+              :key="i"
+              :class="['details-dot', `details-dot--${questionDotTone(q)}`]"
+              :title="`Q${i + 1} ${hasScore(q.score) ? formatScore(q.score) + ' 分' : evaluationScoreStatus(q.evaluation)}`"
+            ></span>
+          </span>
+          <BaseIcon name="chevron-down" :size="16" class="details-chevron" />
+        </summary>
+        <p class="details-hint">展开原答，对照每道题的反馈和评分依据。</p>
+        <div class="report-detail-content">
+          <div v-for="(q, i) in report.question_scores" :key="i" class="q-score-item">
+            <div class="q-score-header">
+              <span class="q-index">Q{{ i + 1 }}</span><span class="q-text">{{ q.question }}</span>
+              <span v-if="hasScore(q.score)" class="q-score" :style="{ color: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }">
+                {{ formatScore(q.score) }}<small> / 10</small>
+                <em :class="`tier-${scoreTier(q.score).tone}`">{{ scoreTier(q.score).label }}</em>
+              </span>
+              <span v-else class="q-score q-score-pending">{{ evaluationScoreStatus(q.evaluation) }}</span>
             </div>
-          </details>
+            <div v-if="hasScore(q.score)" class="q-bar"><div class="q-bar-fill" :style="{ width: (q.score * 10) + '%', background: q.score >= 7 ? 'var(--state-success)' : q.score >= 5 ? 'var(--state-warning)' : 'var(--state-error)' }"></div></div>
+            <VoiceReview v-if="q.source_status === 'validated' && q.voice_review?.turns?.length" :review="q.voice_review" />
+            <details v-else-if="q.source_status === 'validated' && q.answer" class="report-evaluation-details original-answer">
+              <summary>查看我的原答</summary>
+              <p>{{ q.answer }}</p>
+            </details>
+            <p v-else class="q-feedback">暂无可核对的原答</p>
+            <p v-if="q.feedback" class="q-feedback">{{ q.feedback }}</p>
+            <details v-if="q.evaluation?.dimension_scores?.length" class="report-evaluation-details">
+              <summary>查看评分依据</summary>
+              <div v-for="dimension in q.evaluation.dimension_scores" :key="`${i}-${dimension.key}`" class="report-evaluation-dimension">
+                <div class="coverage-label"><span>{{ dimension.name || dimension.key }}</span><strong>{{ dimension.score }}/{{ dimension.max_score || 10 }}</strong></div>
+                <blockquote v-for="evidence in dimension.evidence" :key="`${i}-${dimension.key}-${evidence.start}`">“{{ evidence.quote }}”</blockquote>
+                <p v-if="dimension.missing_evidence?.length" class="coverage-recommendation">未覆盖：{{ dimension.missing_evidence.map(item => item.description).join('；') }}</p>
+                <p v-if="dimension.improvement_actions?.length" class="coverage-recommendation">建议：{{ dimension.improvement_actions.join('；') }}</p>
+              </div>
+            </details>
+          </div>
         </div>
+      </details>
+
+      <div class="card report-suggestions" v-if="report.suggestions?.length > 1">
+        <h3 class="report-card-title">更多练习建议</h3>
+        <ul><li v-for="(item, i) in report.suggestions.slice(1)" :key="i">{{ item }}</li></ul>
       </div>
 
-      <!-- 分享链接面板 -->
-      <div class="card share-link-panel" style="margin-top:16px">
-        <h3 style="margin-bottom:12px;color:var(--accent-light)"><BaseIcon name="link" :size="16" /> 分享报告</h3>
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">生成分享链接，发给朋友查看你的面试表现</p>
+      <!-- 保存与分享：4 个同权重实心按钮收敛为「1 主操作 + 1 个分享/保存菜单」 -->
+      <section class="report-tools">
+        <div class="report-tools-heading">
+          <p class="report-section-kicker">带走这份报告</p>
+          <h2>保存与分享</h2>
+          <p class="report-tools-hint">导出 Word、生成分享链接或二维码、保存到学习笔记，都收在下面的菜单里。</p>
+        </div>
+        <div class="report-tools-bar">
+          <button type="button" class="tools-trigger" :aria-expanded="toolsOpen" aria-controls="report-tools-panel" @click="toolsOpen = !toolsOpen">
+            <BaseIcon name="share" :size="16" /> 分享 / 保存 / 导出
+            <BaseIcon name="chevron-down" :size="15" :class="['tools-trigger-chevron', { open: toolsOpen }]" />
+          </button>
 
-        <div v-if="isShared && shareToken" class="share-link-box">
-          <div class="share-link-url">
-            <input :value="shareUrl" readonly class="share-input" />
-            <button @click="copyShareLink" class="btn-copy" :class="{ copied: copyStatus === 'done' }">
-              {{ copyStatus === 'done' ? '已复制' : '复制' }}
+        </div>
+
+        <div id="report-tools-panel" v-show="toolsOpen" class="report-tools-grid">
+          <!-- 分享链接 -->
+          <div class="card share-link-panel">
+            <h3 class="report-card-title"><BaseIcon name="link" :size="16" /> 分享报告</h3>
+            <p class="report-panel-description">生成链接，让朋友或导师查看你的面试表现</p>
+            <div v-if="isShared && shareToken" class="share-link-box">
+              <div class="share-link-url">
+                <input :value="shareUrl" readonly class="share-input" aria-label="分享链接" />
+                <button @click="copyShareLink" class="btn-copy" :class="{ copied: copyStatus === 'done' }">
+                  {{ copyStatus === 'done' ? '已复制' : '复制' }}
+                </button>
+              </div>
+              <button @click="handleUnshare" class="btn-unshare">取消分享</button>
+            </div>
+            <button v-else @click="handleShareLink" class="btn-generate" :disabled="shareLinkStatus === 'loading'">
+              {{ shareLinkStatus === 'loading' ? '生成中...' : '生成分享链接' }}
             </button>
           </div>
-          <button @click="handleUnshare" class="btn-unshare">取消分享</button>
+
+          <!-- 二维码 -->
+          <div class="card qr-panel">
+            <h3 class="report-card-title"><BaseIcon name="grid" :size="16" /> 二维码分享</h3>
+            <p class="report-panel-description">生成一张二维码，手机扫码即可查看这份报告</p>
+            <button @click.stop="handleShowQRCode" class="btn-generate" :disabled="shareStatus === 'generating'">
+              {{ shareStatus === 'generating' ? '生成中...' : '生成二维码分享' }}
+            </button>
+          </div>
+
+          <!-- 保存到学习笔记 -->
+          <div class="card save-note-panel">
+            <h3 class="report-card-title"><BaseIcon name="file-text" :size="16" /> 保存到学习笔记</h3>
+            <p class="report-panel-description">生成复盘笔记草稿，含逐题记录、错题标记和 AI 改进建议</p>
+            <button @click="handleSaveToNote" class="btn-generate" :disabled="noteStatus === 'loading'">
+              {{ noteStatus === 'loading' ? '生成中...' : '生成学习笔记' }}
+            </button>
+            <p v-if="noteMessage" :class="['note-msg', noteMessageType]">{{ noteMessage }}</p>
+          </div>
+
+          <!-- 导出 Word -->
+          <div class="card export-panel">
+            <h3 class="report-card-title"><BaseIcon name="download" :size="16" /> 导出 Word</h3>
+            <p class="report-panel-description">下载可离线阅读、可继续编辑的报告文档</p>
+            <button @click.stop="handleExportDocx" class="btn-generate" :disabled="exportStatus === 'loading'">
+              {{ exportStatus === 'loading' ? '导出中...' : '导出 Word' }}
+            </button>
+          </div>
         </div>
+        <p v-if="exportMessage" :class="['note-msg', exportMessageType, 'tools-export-msg']">{{ exportMessage }}</p>
+      </section>
 
-        <button v-else @click="handleShareLink" class="btn-generate" :disabled="shareLinkStatus === 'loading'">
-          {{ shareLinkStatus === 'loading' ? '生成中...' : '生成分享链接' }}
-        </button>
-      </div>
-
-      <!-- 保存到学习笔记 -->
-      <div class="card save-note-panel" style="margin-top:16px">
-        <h3 style="margin-bottom:12px;color:var(--accent-light)"><BaseIcon name="file-text" :size="16" /> 保存到学习笔记</h3>
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
-          将本次面试结果自动生成复盘笔记草稿，含逐题记录、错题标记和 AI 改进建议
-        </p>
-        <button @click="handleSaveToNote" class="btn-generate" :disabled="noteStatus === 'loading'">
-          {{ noteStatus === 'loading' ? '生成中...' : '生成学习笔记' }}
-        </button>
-        <p v-if="noteMessage" :class="['note-msg', noteMessageType]">{{ noteMessage }}</p>
-      </div>
-
-      <!-- 相关笔记推荐 -->
-      <div class="card recommend-note-panel" style="margin-top:16px" v-if="recommendNotes.length">
-        <h3 style="margin-bottom:12px;color:var(--accent-light)">相关笔记推荐</h3>
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
-          根据本次报告的薄弱点，推荐你已经沉淀过的相关笔记
-        </p>
-        <div class="recommend-note-list">
+      <!-- 相关笔记推荐：紧凑两行 + 日期 + 与薄弱点关联；无匹配也给出下一步 -->
+      <div class="card recommend-note-panel">
+        <div class="recommend-head">
+          <div>
+            <h3 class="report-card-title">相关笔记推荐</h3>
+            <p class="report-panel-description">
+              <template v-if="recommendNotes.length">根据本次薄弱点，推荐你已沉淀过的相关笔记</template>
+              <template v-else>暂无匹配的相关笔记，可以把这份报告保存成学习笔记</template>
+            </p>
+          </div>
+          <router-link to="/learning-notes" class="recommend-all">全部笔记 <BaseIcon name="arrow-right" :size="13" /></router-link>
+        </div>
+        <div v-if="recommendNotes.length" class="recommend-note-list">
           <button
             v-for="note in recommendNotes"
             :key="note.id"
@@ -188,28 +273,27 @@
             class="recommend-note-item"
             @click="router.push(`/learning-notes/${note.id}`)"
           >
-            <span>{{ note.title }}</span>
-            <small>{{ note.tags || typeLabel(note.note_type) }}</small>
+            <span class="recommend-note-main">
+              <strong>{{ note.title }}</strong>
+              <small>{{ note.tags || typeLabel(note.note_type) }}<template v-if="note.created_at"> · {{ formatDate(note.created_at) }}</template></small>
+            </span>
+
+            <span class="recommend-note-open">查看笔记 <BaseIcon name="arrow-right" :size="12" /></span>
+          </button>
+        </div>
+        <div v-else class="recommend-empty">
+          <p>本次薄弱点：<strong>{{ weakestDimension ? weakestDimension.label : '暂无维度数据' }}</strong>。还没有对应笔记。</p>
+          <button type="button" class="recommend-empty-cta" @click="handleSaveToNote" :disabled="noteStatus === 'loading'">
+            {{ noteStatus === 'loading' ? '生成中...' : '生成学习笔记' }}
           </button>
         </div>
       </div>
 
-      <!-- 操作 -->
-      <div style="text-align:center;margin-top:24px;margin-bottom:40px">
-        <button @click.stop="handleExportDocx" class="btn-export-docx" style="padding:10px 24px;border-radius:8px;margin-right:12px" :disabled="exportStatus === 'loading'">
-          {{ exportStatus === 'loading' ? '导出中...' : '导出 Word' }}
-        </button>
-        <button @click.stop="handleShowQRCode" class="btn-share" style="padding:10px 24px;border-radius:8px;margin-right:12px" :disabled="shareStatus === 'generating'">
-          {{ shareStatus === 'generating' ? '生成中...' : '生成二维码分享' }}
-        </button>
-        <router-link to="/resume/upload" class="btn-primary" style="display:inline-block;padding:10px 24px;color:white;border-radius:8px;margin-right:12px">
-          再来一次
-        </router-link>
-        <router-link to="/dashboard" class="btn-secondary" style="display:inline-block;padding:10px 24px;border-radius:8px">
-          返回首页
-        </router-link>
-        <p v-if="exportMessage" :class="['note-msg', exportMessageType]">{{ exportMessage }}</p>
-      </div>
+      <!-- 页脚：只保留导航，不再放第二个主按钮 -->
+      <footer class="report-footer-actions">
+        <router-link :to="historyLink" class="btn-secondary">返回面试记录</router-link>
+        <router-link to="/analysis" class="btn-secondary">复盘总览</router-link>
+      </footer>
 
       <!-- 二维码分享弹窗 -->
       <Teleport to="body">
@@ -228,7 +312,7 @@
           </div>
         </div>
       </Teleport>
-    </div>
+    </main>
 
     <div v-else class="card" style="text-align:center;padding:60px;max-width:500px;margin:60px auto;color:var(--text-muted)">
       <p>报告加载失败</p>
@@ -238,12 +322,15 @@
 </template>
 
 <script setup>
+import { hasScore, formatScore, scoreTier } from '../utils/score'
+import { formatDate, formatDateTime } from '../utils/format'
 import QRCode from 'qrcode'
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getReport, shareInterview, unshareInterview, exportReportDocx, regenerateReport } from '../api/interview'
 import { generateFromInterview, recommendForInterview } from '../api/learningNote'
 import BaseIcon from '../components/BaseIcon.vue'
+import VoiceReview from '../components/VoiceReview.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -251,6 +338,7 @@ const interviewId = route.params.id
 const data = ref(null)
 const report = ref(null)
 const loading = ref(true)
+const loadError = ref(false)
 const qrCodeDataUrl = ref(null)
 const shareStatus = ref('idle')
 const shareLinkStatus = ref('idle')
@@ -267,6 +355,31 @@ const recommendNotes = ref([])
 
 function coverageStatus(status) {
   return { matched: '简历已覆盖', partial: '证据不完整', missing: '简历未发现', unknown: '待确认' }[status] || '待确认'
+}
+
+const historyLink = computed(() => ({
+  path: '/analysis/history', query: { days: route.query.days, position: route.query.position },
+}))
+const questions = ref(null)
+const toolsOpen = ref(false)
+const orderedDimensions = computed(() => Object.entries(report.value?.dimension_scores || {})
+  .map(([key, score]) => ({ key, label: dimensionLabel(key), score })))
+const weakestDimension = computed(() => orderedDimensions.value.filter(d => hasScore(d.score))
+  .sort((a, b) => a.score - b.score)[0])
+const questionSummaryText = computed(() => {
+  const items = report.value?.question_scores || []
+  return `已评分 ${items.filter(q => hasScore(q.score)).length} 题`
+})
+function questionDotTone(q) {
+  return scoreTier(q.score).tone
+}
+function showQuestions() {
+  questions.value.open = true
+  questions.value.scrollIntoView({ block: 'start' })
+}
+
+function evaluationScoreStatus(evaluation) {
+  return evaluation?.status === 'failed' ? '评估失败' : '评估中'
 }
 
 function dimensionLabel(key) {
@@ -368,15 +481,20 @@ const shareUrl = computed(() => {
   return `${window.location.origin}/shared/${shareToken.value}`
 })
 
-onMounted(async () => {
+async function initializeReport() {
+  loading.value = true
+  loadError.value = false
   try {
     await loadReport()
   } catch (e) {
     console.error(e)
+    loadError.value = true
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(initializeReport)
 
 onUnmounted(stopReportPolling)
 
@@ -580,12 +698,13 @@ async function handleExportDocx() {
   font-weight: 700;
   color: white;
 }
+.score-pending-label { color: white; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .score-label {
   font-size: 14px;
   color: rgba(255,255,255,0.7);
 }
 .score-info h2 {
-  font-family: Inter, sans-serif;
+  font-family: "Noto Sans SC", sans-serif;
   font-size: 20px;
   margin-bottom: 4px;
   color: var(--text-primary);
@@ -668,6 +787,7 @@ ul li::before {
   font-size: 16px;
   color: var(--text-primary);
 }
+.q-score-pending { color: var(--text-muted); font-size: 12px; font-weight: 500; }
 .q-bar {
   height: 6px;
   background: var(--bg-hover);
@@ -681,7 +801,7 @@ ul li::before {
 }
 
 .btn-share {
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border: none;
   font-size: 14px;
   font-weight: 600;
@@ -693,7 +813,7 @@ ul li::before {
   box-shadow: var(--shadow-sm);
 }
 .btn-export-docx {
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border: none;
   font-size: 14px;
   font-weight: 600;
@@ -752,7 +872,7 @@ ul li::before {
 .btn-copy.copied {
   background: rgba(128, 128, 128, 0.3);
   border-color: rgba(128, 128, 128, 0.5);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .btn-unshare {
   align-self: flex-end;
@@ -760,7 +880,7 @@ ul li::before {
   background: transparent;
   border: 1px solid rgba(128, 128, 128, 0.3);
   border-radius: 6px;
-  color: #A3A3A3;
+  color: var(--text-secondary);
   font-size: 12px;
   cursor: pointer;
   transition: all 0.2s;
@@ -773,7 +893,7 @@ ul li::before {
   background: var(--accent-primary);
   border: none;
   border-radius: 8px;
-  color: white;
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -907,4 +1027,103 @@ ul li::before {
   .preview-overlay { padding: 12px; }
   .preview-footer { flex-direction: column; }
 }
+
+
+/* Editorial report layout: clear verdict, one next step, evidence on demand. */
+.report-page { width:min(100% - 32px, 920px); margin:0 auto 56px; }
+.report-page .card { margin-top:14px; padding:22px 24px; }
+.report-page .report-hero { margin:0; padding:26px 30px; border-radius:18px; background:linear-gradient(135deg,var(--bg-surface) 0%,color-mix(in srgb,var(--accent-primary) 7%,var(--bg-surface)) 100%); }
+.report-hero-top { display:flex; align-items:center; gap:18px; }
+.report-hero .score-circle { width:76px; height:76px; border-radius:18px; }
+.report-hero .score-num { font-size:28px; }
+.report-hero .score-info { flex:1; min-width:0; }
+.report-hero .score-info h2 { margin:0; font-size:23px; letter-spacing:-.03em; }
+.report-hero .report-section-kicker { margin:0 0 5px; }
+.report-hero .hire-rec { margin:5px 0 0; }
+.report-primary-action { display:inline-flex; align-items:center; gap:10px; padding:12px 16px; border-radius:10px; color: var(--on-accent); background:var(--accent-primary); text-decoration:none; font-size:13px; font-weight:700; white-space:nowrap; transition:transform .18s,box-shadow .18s; }
+.report-primary-action:hover { transform:translateY(-1px); box-shadow:var(--shadow-sm); }
+.report-primary-action span,.report-practice-link span { font-size:17px; }
+.voice-summary { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 18px; margin-top:16px; font-size:14px; color:var(--text-secondary); }
+.voice-summary strong { color:var(--text-primary); }
+.voice-summary small { flex-basis:100%; color:var(--text-muted); line-height:1.6; }
+.report-summary-copy { margin:20px 0 0; padding-top:18px; border-top:1px solid var(--border-default); color:var(--text-secondary); font-size:14px; line-height:1.85; }
+.report-snapshot { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px 22px; margin-top:20px; }
+.snapshot-label { display:flex; justify-content:space-between; gap:8px; color:var(--text-secondary); font-size:12px; }
+.snapshot-label strong { color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.snapshot-track { height:5px; margin-top:7px; border-radius:99px; overflow:hidden; background:var(--bg-hover); }
+.snapshot-track span { display:block; height:100%; border-radius:inherit; background:var(--accent-primary); }
+.report-section-kicker { margin:0 0 7px; color:var(--accent-primary); font-size:11px; font-weight:700; letter-spacing:.06em; }
+.report-next-step { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:14px; padding:20px 22px; border:1px solid color-mix(in srgb,var(--accent-primary) 22%,var(--border-default)); border-left:3px solid var(--accent-primary); border-radius:14px; background:color-mix(in srgb,var(--accent-primary) 5%,var(--bg-surface)); }
+.report-next-step h3 { margin:0; color:var(--text-primary); font-size:15px; line-height:1.7; }
+.next-step-copy { min-width:0; }
+.report-practice-link { display:inline-flex; align-items:center; gap:8px; flex:none; padding:10px 13px; border-radius:9px; color:var(--accent-primary); background:var(--bg-surface); font-size:13px; font-weight:700; text-decoration:none; }
+.report-strengths { margin-top:14px; align-items:start; }
+.report-strengths .card { margin:0; height:auto; padding:22px 24px; }
+.report-strength-title { margin:0 0 10px; font-size:17px; line-height:1.45; }
+.strength-title { color:var(--green); }
+.weakness-title { color:var(--red); }
+.report-page .report-strengths ul,.report-page > .card ul { margin:10px 0 0; }
+.report-page .report-strengths li + li,.report-page > .card:not(.gap-report-card) li + li { margin-top:6px; }
+.report-card-title { margin:0 0 10px; color:var(--accent-light); font-size:17px; line-height:1.45; }
+.report-panel-description { margin:0 0 16px; color:var(--text-muted); font-size:14px; line-height:1.7; }
+.report-suggestions,.recommend-note-panel { padding:22px 24px; }
+.report-details { padding:16px 18px; border-radius:13px; }
+.report-details > summary { cursor:pointer; color:var(--text-primary); font-size:14px; font-weight:650; list-style:none; }
+.report-details > summary::-webkit-details-marker { display:none; }
+.report-detail-content { margin-top:14px; }
+.report-detail-content h3 { margin:0 0 10px; color:var(--text-primary); font-size:14px; }
+.q-score-item { padding:12px 0; border-top:1px solid var(--border-default); }
+.q-score-header { align-items:flex-start; }
+.q-text { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.65; }
+.report-tools { margin-top:30px; }
+.report-tools-heading { margin:0 0 12px; }
+.report-tools-heading h2 { margin:0; color:var(--text-primary); font-size:19px; }
+.report-tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.report-tools-grid .card { display:flex; flex-direction:column; align-items:flex-start; margin:0; padding:22px 24px; border:1px solid var(--border-default); border-radius:14px; background:var(--bg-card); }
+.report-tools-grid h3 { display:flex; align-items:center; gap:9px; }
+.report-tools-grid .btn-generate { margin-top:auto; }
+.recommend-note-panel .report-panel-description { margin-bottom:14px; }
+.report-footer-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--border-default); }
+.report-footer-actions .btn-export-docx,.report-footer-actions .btn-share,.report-footer-actions .btn-secondary { min-height:42px; padding:10px 16px; border-radius:9px; margin:0; }
+.report-footer-actions .note-msg { flex-basis:100%; }
+@media(max-width:640px) {
+  .report-page { width:calc(100% - 24px); margin:0 auto 36px; }
+  .report-page .card,.report-strengths .card,.report-tools-grid .card,.report-suggestions,.recommend-note-panel { padding:18px; }
+  .report-page .report-hero { padding:18px; border-radius:14px; }
+  .report-hero-top { flex-wrap:wrap; gap:12px; }
+  .report-hero .score-circle { width:60px; height:60px; border-radius:15px; }
+  .report-hero .score-num { font-size:23px; }
+  .report-hero .score-info h2 { font-size:19px; }
+  .report-primary-action { width:100%; justify-content:center; }
+  .report-snapshot { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .report-next-step { align-items:flex-start; flex-direction:column; gap:12px; padding:16px; }
+  .report-practice-link { align-self:flex-start; }
+  .report-strengths { grid-template-columns:1fr; }
+  .report-tools-grid { grid-template-columns:1fr; }
+  .report-footer-actions > * { flex:1 1 calc(50% - 10px); text-align:center; }
+}
+
+.snapshot-heading { grid-column:1/-1; display:flex; align-items:center; gap:12px; font-weight:600; }
+.snapshot-heading small { font-weight:400; color:var(--text-secondary); }
+.report-back { width:min(100% - 32px,920px); margin:0 auto; display:flex; gap:20px; padding:18px 0; font-size:14px; }
+.report-back a, .strength-foot-link { color:var(--accent-light); }
+.report-page { overflow-wrap:anywhere; }
+.report-page > *, .q-text, .score-info { min-width:0; }
+.report-details { scroll-margin-top:110px; }
+.original-answer summary { font-size:14px; padding:6px 0; }
+.original-answer p { white-space:pre-wrap; font-size:14px; line-height:1.8; padding:14px; background:var(--bg-hover); border-radius:10px; }
+.tools-trigger, .report-primary-action { cursor:pointer; border:0; }
+.tools-trigger { display:inline-flex; align-items:center; gap:10px; background:var(--accent-tint); color:var(--accent-light); padding:12px; border-radius:10px; }
+.details-meta, .details-hint, .report-tools-hint { color:var(--text-secondary); font-size:13px; line-height:1.8; margin:8px 0; }
+.details-meta { margin-left:10px; }
+.report-details > summary::after { content:none; }
+.details-chevron { float:right; }
+.report-details[open] .details-chevron { transform:rotate(180deg); }
+.details-dot { display:inline-block; width:6px; height:6px; margin-left:5px; background:var(--text-muted); border-radius:50%; }
+.details-dot--success { background:var(--state-success); }
+.details-dot--warning, .details-dot--danger { background:var(--state-warning); }
+.q-score em, .hero-tier { font-size:12px; margin-left:8px; font-style:normal; }
+.hero-state-row { display:flex; align-items:center; font-size:13px; color:var(--text-secondary); }
+.hero-state { display:inline-flex; align-items:center; gap:4px; }
+@media(max-width:640px) { .details-dots {display:none} .q-score-header {flex-wrap:wrap} }
 </style>

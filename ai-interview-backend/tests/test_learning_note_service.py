@@ -30,10 +30,10 @@ except ModuleNotFoundError:
     sys.modules.setdefault("passlib", passlib_module)
     sys.modules.setdefault("passlib.context", context_module)
 
-from app.services.client.learning_note_service import LearningNoteService
-from app.services.client.flashcard_service import SM2Algorithm
-from app.services.client.note_recommend_service import NoteRecommendService
-from app.services.client.weakness_service import WeaknessService
+from app.modules.learning.note_service import LearningNoteService
+from app.modules.learning.flashcard_service import SM2Algorithm
+from app.modules.learning.recommend_service import NoteRecommendService
+from app.modules.interview.weakness import WeaknessService
 from app.exceptions.http_exceptions import NotFoundError, ValidationError
 from app.models.learning_note import LearningNote
 from app.models.notebook import Notebook
@@ -223,11 +223,35 @@ class TestNoteRecommendService:
 
 
 class TestWeaknessService:
-    def test_parse_report_returns_empty_dict_for_invalid_json(self):
-        assert WeaknessService._parse_report("{broken") == {}
+    def test_parse_report_distinguishes_invalid_json_from_empty_object(self):
+        assert WeaknessService._parse_report("{broken") is None
+        assert WeaknessService._parse_report("[]") is None
+        assert WeaknessService._parse_report("{}") == {}
 
     def test_clean_keywords_deduplicates_and_truncates(self):
         long_keyword = "Redis" * 40
-        result = WeaknessService._clean_keywords([" Redis ", "Redis", "", long_keyword])
+        result = WeaknessService._clean_keywords(
+            [" Redis ", "REDIS", "", None, 42, long_keyword, long_keyword[:100] + "other"]
+        )
 
-        assert result == ["Redis", long_keyword[:100]]
+        assert result == ["redis", long_keyword.lower()[:100]]
+
+
+def test_suggest_tags_separates_note_from_system_instructions(monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.infrastructure.ai.service import AIService
+    from app.infrastructure.redis.client import redis_client
+
+    note = SimpleNamespace(user_id=1, title='缓存练习', note_type='mistake', content='分析热点商品 {id}')
+    db = FakeDb({(LearningNote, 2): note})
+    chat = AsyncMock(return_value='{"tags":["Redis"],"reason":"缓存"}')
+    monkeypatch.setattr(AIService, '_chat', chat)
+    monkeypatch.setattr(redis_client, 'get_llm_cache', AsyncMock(return_value=None))
+    monkeypatch.setattr(redis_client, 'set_llm_cache', AsyncMock())
+
+    result = asyncio.run(LearningNoteService.suggest_tags(db, 2, 1))
+    assert result == {'tags': ['Redis'], 'reason': '缓存'}
+    system, user = chat.await_args.args[0]
+    assert system['role'] == 'system' and user['role'] == 'user'
+    for field in (note.title, note.note_type, note.content):
+        assert field in user['content'] and field not in system['content']

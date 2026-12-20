@@ -1,4 +1,4 @@
-from app.route import create_app
+from app.core.application import create_app
 from app.core.config import settings
 import logging
 

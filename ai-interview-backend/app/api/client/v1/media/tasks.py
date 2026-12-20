@@ -13,20 +13,21 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
-from app.core.celery_app import celery_app
+from app.workers.celery_app import celery_app
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.exceptions.http_exceptions import APIException, NotFoundError
-from app.services.common.setting_service import get_setting_bool
-from app.services.media import (
+from app.shared.exceptions.http import APIException, NotFoundError
+from app.infrastructure.database.settings import get_setting_bool
+from app.modules.media import (
     MediaFileRepository,
     MediaTaskRepository,
     MediaEventRepository,
     format_config,
 )
-from app.services.media.observability import log_media_event, log_media_metric
+from app.modules.media.observability import log_media_event, log_media_metric
+from app.modules.media.task_service import media_task_service
 
 logger = logging.getLogger(__name__)
 
@@ -217,29 +218,9 @@ async def _create_special_task(data: dict, tool_code: str, current_user: User, d
             safe_name = "".join(c for c in output_name if c.isalnum() or c in "._- ").strip()
             if safe_name:
                 options["output_name"] = safe_name
-    task = await MediaTaskRepository.create(db, current_user.id, tool_code, file_ids, options)
-    await MediaEventRepository.create(
-        db,
-        task.id,
-        current_user.id,
-        "media.task.created",
-        {"tool_name": tool_code, "input_count": len(file_ids)},
-    )
-    log_media_event(
-        event="media.task.created",
-        task_id=task.id,
-        user_id=current_user.id,
-        tool_name=tool_code,
-        extra={"input_count": len(file_ids)},
-    )
-    try:
-        from app.schedule.jobs.media_tasks import process_media_task
-        result = process_media_task.delay(task.id)
-        await MediaTaskRepository.update_status(db, task.id, "pending", celery_task_id=result.id)
-    except Exception as exc:
-        await MediaTaskRepository.update_status(db, task.id, "failed", error_code="CELERY_SUBMIT_FAILED", error_message="后台任务提交失败，请稍后重试")
-        raise APIException(code=10503, message="后台任务提交失败，请稍后重试", status_code=503) from exc
-    return ApiResponse.success(data={"task_id": task.id, "tool_code": tool_code, "status": task.status, "progress": task.progress}, message="任务已创建", http_code=202)
+    from app.modules.media.tasks import process_media_task
+    result = await media_task_service.create_task(db, current_user.id, tool_code, file_ids, options, process_media_task)
+    return ApiResponse.success(data={"task_id": result["task_id"], "tool_code": result["tool_code"], "status": result["status"], "progress": result["progress"]}, message="任务已创建", http_code=202)
 
 
 @router.post("/tasks/gif", status_code=202)
@@ -336,322 +317,55 @@ async def create_convert_task(
         if safe_name:
             options["output_name"] = safe_name
 
-    # 5. 创建任务
-    task = await MediaTaskRepository.create(
-        db=db,
-        user_id=current_user.id,
-        tool_name=tool_code,
-        input_file_ids=input_file_ids,
-        options_json=options,
-    )
-
-# 6. 记录事件
-    await MediaEventRepository.create(
-        db=db,
-        task_id=task.id,
-        user_id=current_user.id,
-        event_name="media.task.created",
-        payload_json={"tool_name": tool_code, "target_format": target_format, "input_count": len(input_file_ids)},
-    )
-    log_media_event(
-        event="media.task.created",
-        task_id=task.id,
-        user_id=current_user.id,
-        tool_name=tool_code,
-        extra={"target_format": target_format, "input_count": len(input_file_ids)},
-    )
-
-    # 7. 异步提交到 Celery 媒体队列
-    try:
-        from app.schedule.jobs.media_tasks import process_media_task
-        celery_result = process_media_task.delay(task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="pending",
-            celery_task_id=celery_result.id,
-        )
-    except Exception as e:
-        logger.exception("Celery 媒体任务提交失败: task_id=%s", task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="failed",
-            error_code="CELERY_SUBMIT_FAILED",
-            error_message="后台任务提交失败，请稍后重试",
-        )
-        await MediaEventRepository.create(
-            db=db,
-            task_id=task.id,
-            user_id=current_user.id,
-            event_name="task_submit_failed",
-            payload_json={"error": str(e)[:200]},
-        )
-        raise APIException(
-            code=10503,
-            message="后台任务提交失败，请稍后重试",
-            status_code=503,
-        ) from e
-
-    return ApiResponse.success(
-        data={
-            "task_id": task.id,
-            "tool_code": task.tool_name,
-            "status": task.status,
-            "progress": task.progress,
-            "created_at": task.created_at.isoformat() if task.created_at else None,
-        },
-        message="任务已创建",
-        http_code=202,
-    )
+    from app.modules.media.tasks import process_media_task
+    result = await media_task_service.create_task(db, current_user.id, tool_code, input_file_ids, options, process_media_task, target_format=target_format, record_submit_failure=True)
+    return ApiResponse.success(data=result, message="任务已创建", http_code=202)
 
 
 @router.get("/tasks/{task_id}")
-async def get_media_task(
-    task_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """查询任务状态和结果"""
-    task = await MediaTaskRepository.get_by_id(db, task_id, current_user.id)
-    if not task:
-        raise NotFoundError(message="任务不存在")
-
-    # 获取输出文件信息
-    output_info = None
-    if task.output_file_id:
-        output_file = await MediaFileRepository.get_by_id(db, task.output_file_id, current_user.id)
-        if output_file:
-            output_info = {
-                "id": output_file.id,
-                "original_name": output_file.original_name,
-                "size_bytes": output_file.size_bytes,
-                "media_type": output_file.media_type,
-                "source_format": output_file.source_format,
-            }
-
-    return ApiResponse.success(
-        data={
-            "id": task.id,
-            "tool_code": task.tool_name,
-            "status": task.status,
-            "progress": task.progress,
-            "error_code": task.error_code,
-            "output_file": output_info,
-            "created_at": task.created_at.isoformat() if task.created_at else None,
-            "started_at": task.started_at.isoformat() if task.started_at else None,
-            "finished_at": task.finished_at.isoformat() if task.finished_at else None,
-        }
-    )
+async def get_media_task(task_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return ApiResponse.success(data=await media_task_service.get_task(db, task_id, current_user.id))
 
 
 @router.post("/tasks/{task_id}/cancel")
-async def cancel_media_task(
-    task_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """取消 queued/processing 任务"""
-    task = await MediaTaskRepository.cancel_task(db, task_id, current_user.id)
-    if task.celery_task_id:
-        try:
-            celery_app.control.revoke(task.celery_task_id, terminate=True, signal="SIGTERM")
-        except Exception:
-            logger.warning("Celery revoke 失败，将仅标记任务为 cancelled: task_id=%s", task.id, exc_info=True)
-
-    await MediaEventRepository.create(
-        db=db, task_id=task_id, user_id=current_user.id, event_name="media.task.cancelled"
-    )
+async def cancel_media_task(task_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await media_task_service.cancel(db, task_id, current_user.id, celery_app)
     return ApiResponse.success(message="任务已取消")
 
 
 @router.delete("/tasks/{task_id}")
-async def delete_media_task(
-    task_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """删除一条已结束的媒体任务。"""
-    await MediaTaskRepository.delete_task(db, task_id, current_user.id)
+async def delete_media_task(task_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await media_task_service.delete(db, task_id, current_user.id)
     return ApiResponse.success(message="任务已删除")
 
 
 @router.post("/tasks/delete-batch")
-async def delete_media_tasks_batch(
-    task_ids: list[int] = Body(..., embed=True),
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """批量删除已结束的媒体任务。"""
-    normalized_ids = list(dict.fromkeys(task_ids))
-    if not normalized_ids:
-        raise APIException(code=10401, message="请选择要删除的任务", status_code=400)
-    deleted_count = await MediaTaskRepository.delete_tasks(db, normalized_ids, current_user.id)
-    return ApiResponse.success(
-        data={"deleted_count": deleted_count},
-        message=f"已删除 {deleted_count} 个任务",
-    )
+async def delete_media_tasks_batch(task_ids: list[int] = Body(..., embed=True), current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    count = await media_task_service.delete_batch(db, task_ids, current_user.id)
+    return ApiResponse.success(data={"deleted_count": count}, message=f"已删除 {count} 个任务")
 
 
 @router.post("/tasks/{task_id}/retry")
-async def retry_media_task(
-    task_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """重试失败任务"""
-    task = await MediaTaskRepository.retry_task(db, task_id, current_user.id)
-
-    try:
-        from app.schedule.jobs.media_tasks import process_media_task
-        celery_result = process_media_task.delay(task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="pending",
-            celery_task_id=celery_result.id,
-        )
-    except Exception as e:
-        logger.exception("Celery 媒体任务重试提交失败: task_id=%s", task.id)
-        await MediaTaskRepository.update_status(
-            db=db,
-            task_id=task.id,
-            status="failed",
-            error_code="CELERY_SUBMIT_FAILED",
-            error_message="后台任务重新提交失败，请稍后重试",
-        )
-        raise APIException(
-            code=10503,
-            message="后台任务重新提交失败，请稍后重试",
-            status_code=503,
-        ) from e
-
-    await MediaEventRepository.create(
-        db=db,
-        task_id=task_id,
-        user_id=current_user.id,
-        event_name="media.task.retry",
-        payload_json={"retry_count": task.retry_count},
-    )
-    return ApiResponse.success(
-        data={
-            "task_id": task.id,
-            "status": task.status,
-            "retry_count": task.retry_count,
-        },
-        message="任务已重新提交",
-    )
+async def retry_media_task(task_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    from app.modules.media.tasks import process_media_task
+    await media_task_service.retry(db, task_id, current_user.id, process_media_task)
+    return ApiResponse.success(message="任务已重新提交")
 
 
 @router.post("/tasks/retry-batch")
-async def retry_media_tasks_batch(
-    task_ids: list[int] = Body(..., embed=True),
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """批量重试失败任务"""
-    normalized_ids = list(dict.fromkeys(task_ids))
-    if not normalized_ids:
-        raise APIException(code=10401, message="请选择要重试的任务", status_code=400)
-
-    succeeded = []
-    failed = []
-    for task_id in normalized_ids:
-        try:
-            task = await MediaTaskRepository.retry_task(db, task_id, current_user.id)
-            from app.schedule.jobs.media_tasks import process_media_task
-            celery_result = process_media_task.delay(task.id)
-            await MediaTaskRepository.update_status(
-                db=db,
-                task_id=task.id,
-                status="pending",
-                celery_task_id=celery_result.id,
-            )
-            await MediaEventRepository.create(
-                db=db,
-                task_id=task_id,
-                user_id=current_user.id,
-                event_name="media.task.retry",
-                payload_json={"retry_count": task.retry_count},
-            )
-            succeeded.append(task_id)
-        except Exception as e:
-            logger.warning("批量重试失败: task_id=%s error=%s", task_id, e)
-            failed.append(task_id)
-
-    return ApiResponse.success(
-        data={"succeeded": succeeded, "failed": failed},
-        message=f"成功重试 {len(succeeded)} 个任务，{len(failed)} 个失败",
-    )
+async def retry_media_tasks_batch(task_ids: list[int] = Body(..., embed=True), current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    from app.modules.media.tasks import process_media_task
+    result = await media_task_service.retry_batch(db, task_ids, current_user.id, process_media_task)
+    return ApiResponse.success(data=result, message=f"成功重试 {len(result['succeeded'])} 个任务，{len(result['failed'])} 个失败")
 
 
 @router.get("/tasks/{task_id}/download")
-async def download_media_task(
-    task_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """获取任务输出文件的下载地址"""
-    task = await MediaTaskRepository.get_by_id(db, task_id, current_user.id)
-    if not task:
-        log_media_metric("media_download_403_total", 1, {"resource": "task_result"})
-        raise NotFoundError(message="任务不存在")
-
-    if task.status != "completed":
-        raise APIException(code=10400, message="任务尚未完成", status_code=400)
-
-    if not task.output_file_id:
-        raise APIException(code=10400, message="任务无输出文件", status_code=400)
-
-    output_file = await MediaFileRepository.get_by_id(db, task.output_file_id, current_user.id)
-    if not output_file:
-        log_media_metric("media_download_403_total", 1, {"resource": "task_output"})
-        raise NotFoundError(message="输出文件不存在")
-
-# 检查文件是否过期
-    if output_file.expires_at and output_file.expires_at < datetime.now(timezone.utc):
-        raise APIException(code=10414, message="文件已过期", status_code=410)
-
-    await MediaEventRepository.create(
-        db=db,
-        task_id=task.id,
-        user_id=current_user.id,
-        event_name="media.result.downloaded",
-        payload_json={"file_id": output_file.id, "bytes": output_file.size_bytes},
-    )
-    log_media_event(
-        event="media.result.downloaded",
-        task_id=task.id,
-        file_id=output_file.id,
-        user_id=current_user.id,
-        tool_name=task.tool_name,
-        extra={"bytes": output_file.size_bytes},
-    )
-
-    # 返回本地文件路径（实际场景应使用 S3 短期签名 URL）
-    return ApiResponse.success(
-        data={
-            "download_url": f"/api/v1/media-tools/files/{output_file.id}/raw",
-            "file_name": output_file.original_name,
-            "size_bytes": output_file.size_bytes,
-            "expires_at": output_file.expires_at.isoformat() if output_file.expires_at else None,
-        }
-    )
+async def download_media_task(task_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return ApiResponse.success(data=await media_task_service.download_info(db, task_id, current_user.id))
 
 
 @router.get("/tasks")
-async def list_media_tasks(
-    page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=50),
-    status: Optional[str] = Query(None),
-    tool_code: Optional[str] = Query(None),
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """查询当前用户的任务历史"""
-    result = await MediaTaskRepository.list_by_user(
-        db, current_user.id, page=page, size=size, status=status, tool_name=tool_code,
-    )
-    return ApiResponse.success(data=result)
-
+async def list_media_tasks(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=50), status: Optional[str] = Query(None), tool_code: Optional[str] = Query(None), current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    data = await media_task_service.list_tasks(db, current_user.id, page=page, size=size, status=status, tool_code=tool_code)
+    return ApiResponse.success(data=data)
 

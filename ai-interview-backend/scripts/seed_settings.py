@@ -5,9 +5,9 @@ Usage (inside docker container):
 """
 import asyncio
 import json
-from app.db.base import get_session_local
+from app.infrastructure.database.engine import get_session_local
 from app.models.setting import SystemSetting
-from app.services.client.evaluation_service import DEFAULT_RUBRIC
+from app.modules.interview.evaluation import DEFAULT_RUBRIC
 from sqlalchemy import select
 
 DEFAULTS = [

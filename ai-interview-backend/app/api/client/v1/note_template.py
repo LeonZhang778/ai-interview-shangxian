@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 from app.schemas.response import ApiResponse
-from app.services.client.note_template import get_templates, get_template
+from app.modules.learning.templates import get_templates, get_template
 
 router = APIRouter()
 

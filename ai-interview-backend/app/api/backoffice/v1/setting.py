@@ -1,102 +1,37 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from app.db.session import get_db
-from app.api.backoffice.deps import get_current_admin
+from app.api.backoffice.deps import require_superadmin
+from app.shared.audit import log_audit, stage_audit
+from app.infrastructure.database.session import get_db
 from app.models.admin import Admin
-from app.models.setting import SystemSetting
+from app.modules.settings.service import settings_service
 from app.schemas.response import ApiResponse
-from app.services.common.setting_service import invalidate_settings_cache
-from app.exceptions.http_exceptions import ValidationError
-from app.services.client.evaluation_service import EvaluationService, InvalidRubricError
 
 router = APIRouter()
-
 
 class SettingItem(BaseModel):
     key: str
     value: Optional[str] = None
 
-
 class SettingsBatchUpdate(BaseModel):
     settings: List[SettingItem]
 
-
-def _validate_setting(item: SettingItem) -> None:
-    if item.key != "interview_scoring_rubric":
-        return
-    try:
-        EvaluationService.validate_rubric(item.value or "")
-    except InvalidRubricError as exc:
-        raise ValidationError(message=f"评分 Rubric 无效：{exc}") from exc
-
-
 @router.get("")
-async def get_all_settings(
-    db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
-):
-    """获取所有系统设置"""
-    result = await db.execute(select(SystemSetting).order_by(SystemSetting.id))
-    settings = result.scalars().all()
-
-    items = [
-        {
-            "id": s.id,
-            "key": s.key,
-            "value": s.value,
-            "description": s.description,
-        }
-        for s in settings
-    ]
-
+async def get_all_settings(db: AsyncSession = Depends(get_db), current_admin: Admin = Depends(require_superadmin)):
+    items = await settings_service.list_all(db)
+    await log_audit(db, current_admin.id, "list", "setting")
     return ApiResponse.success(data={"items": items})
 
-
 @router.put("")
-async def batch_update_settings(
-    body: SettingsBatchUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
-):
-    """批量更新设置"""
-    for item in body.settings:
-        _validate_setting(item)
-        result = await db.execute(
-            select(SystemSetting).where(SystemSetting.key == item.key)
-        )
-        setting = result.scalar_one_or_none()
-        if setting:
-            setting.value = item.value
-        else:
-            db.add(SystemSetting(key=item.key, value=item.value))
-
-    await db.commit()
-    await invalidate_settings_cache()
+async def batch_update_settings(body: SettingsBatchUpdate, db: AsyncSession = Depends(get_db), current_admin: Admin = Depends(require_superadmin)):
+    stage_audit(db, current_admin.id, "batch_update", "setting")
+    await settings_service.update_many(db, [(item.key, item.value) for item in body.settings])
     return ApiResponse.success(message="设置已更新")
 
-
 @router.put("/{key}")
-async def update_single_setting(
-    key: str,
-    body: SettingItem,
-    db: AsyncSession = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
-):
-    """更新单个设置"""
-    _validate_setting(body)
-    result = await db.execute(
-        select(SystemSetting).where(SystemSetting.key == key)
-    )
-    setting = result.scalar_one_or_none()
-
-    if setting:
-        setting.value = body.value
-    else:
-        db.add(SystemSetting(key=key, value=body.value))
-
-    await db.commit()
-    await invalidate_settings_cache()
+async def update_single_setting(key: str, body: SettingItem, db: AsyncSession = Depends(get_db), current_admin: Admin = Depends(require_superadmin)):
+    stage_audit(db, current_admin.id, "update", "setting")
+    await settings_service.update_one(db, key, body.value)
     return ApiResponse.success(message="设置已更新")

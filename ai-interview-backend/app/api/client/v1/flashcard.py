@@ -3,10 +3,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.client.deps import get_current_user
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.models.user import User
 from app.schemas.response import ApiResponse
-from app.services.client.flashcard_service import flashcard_service
+from app.modules.learning.flashcard_service import flashcard_service
 
 router = APIRouter()
 

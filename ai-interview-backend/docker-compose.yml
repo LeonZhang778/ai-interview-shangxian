@@ -1,5 +1,5 @@
 # AI-Interview 一键部署
-# 生产启动: BACKEND_IMAGE=<ACR仓库>:<commit-sha> docker compose up -d
+# 生产启动: BACKEND_IMAGE=<ACR仓库>:<commit-sha> bash scripts/deploy.sh
 # 停止: docker compose down
 #
 # ⚠️ 重要：CI（.github/workflows/main.yml）只使用本文件，**不会**叠加
@@ -157,8 +157,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - ../ai-interview-frontend/dist:/usr/share/nginx/html/frontend:ro
-      - ../ai-interview-admin/dist:/usr/share/nginx/html/admin:ro
+      - ${RELEASE_STATIC_ROOT:-..}/ai-interview-frontend/dist:/usr/share/nginx/html/frontend:ro
+      - ${RELEASE_STATIC_ROOT:-..}/ai-interview-admin/dist:/usr/share/nginx/html/admin:ro
     depends_on:
       app:
         condition: service_healthy

@@ -92,6 +92,8 @@ api.interceptors.response.use(
         msg = data.detail
       }
     }
+    if (error.response?.status >= 500) msg = '服务暂时不可用，请稍后重试'
+    else if (!error.response && error.code === 'ERR_NETWORK') msg = '网络连接失败，请检查网络后重试'
     const normalizedError = new Error(msg)
     normalizedError.code = data?.code
     normalizedError.data = data?.data

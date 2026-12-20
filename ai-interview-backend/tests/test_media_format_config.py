@@ -1,4 +1,4 @@
-from app.services.media.format_config import format_config
+from app.modules.media.format_config import format_config
 
 
 def test_audio_formats_have_expected_default_codecs_and_media_kind():

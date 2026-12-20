@@ -1,24 +1,29 @@
 <template>
-  <button class="theme-toggle" @click="toggleTheme" :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'" :title="theme === 'dark' ? '切换浅色模式' : '切换深色模式'">
-    <span class="toggle-track" :class="{ light: theme === 'light' }">
-      <span class="toggle-icon sun" :class="{ active: theme === 'light' }">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-          <circle cx="12" cy="12" r="5"/>
-          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-        </svg>
+  <button
+    type="button"
+    class="theme-toggle"
+    role="switch"
+    :aria-checked="theme === 'dark'"
+    :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
+    :title="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
+    @click="toggleTheme"
+  >
+    <span class="toggle-track">
+      <span class="toggle-icon" :class="{ active: theme === 'light' }" aria-hidden="true">
+        <BaseIcon name="sun" :size="14" />
       </span>
-      <span class="toggle-thumb" :class="{ light: theme === 'light' }"></span>
-      <span class="toggle-icon moon" :class="{ active: theme === 'dark' }">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
+      <span class="toggle-icon" :class="{ active: theme === 'dark' }" aria-hidden="true">
+        <BaseIcon name="moon" :size="14" />
       </span>
+      <span class="toggle-thumb" :class="{ dark: theme === 'dark' }" aria-hidden="true"></span>
     </span>
   </button>
 </template>
 
 <script setup>
+import BaseIcon from './BaseIcon.vue'
 import { useTheme } from '../composables/useTheme'
+
 const { theme, toggleTheme } = useTheme()
 </script>
 
@@ -30,52 +35,69 @@ const { theme, toggleTheme } = useTheme()
   cursor: pointer;
   display: flex;
   align-items: center;
+  border-radius: var(--radius-pill);
 }
+
 .toggle-track {
+  position: relative;
   width: 52px;
   height: 28px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
   background: var(--bg-hover);
   border: 1px solid var(--border-default);
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
+  padding: 0 7px;
+  box-sizing: border-box;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
-.toggle-track.light {
-  background: var(--bg-hover);
-  border-color: var(--border-default);
-}
-.toggle-thumb {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #EDEDED;
-  top: 2px;
-  left: 2px;
-  transition: transform 0.2s ease;
-  box-shadow: var(--shadow-sm);
-}
-.toggle-thumb.light {
-  transform: translateX(24px);
-  background: #0A0A0A;
-}
+
+/* 图标：默认是弱化的 muted，激活时用 currentColor 变深 */
 .toggle-icon {
-  color: var(--text-muted);
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1;
-  transition: color 0.2s ease;
+  color: var(--text-muted);
+  transition: color 0.2s ease, opacity 0.2s ease;
+  opacity: 0.75;
 }
 .toggle-icon.active {
   color: var(--text-primary);
+  opacity: 1;
 }
-.toggle-icon.sun,
-.toggle-icon.moon { color: var(--text-muted); }
-.toggle-icon.sun.active,
-.toggle-icon.moon.active { color: var(--text-primary); }
+
+/* 滑块：浅色停在左侧太阳，深色滑到右侧月亮 —— 始终与激活图标同侧。
+   底色用中性 --bg-card 而非强调色：图标浮在滑块之上，
+   中性底能同时满足两主题下图标 ≥4.5:1 的对比度（强调色底会掉到 2:1）。 */
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-sm);
+  box-sizing: border-box;
+  transform: translateX(0);
+  transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.toggle-thumb.dark {
+  transform: translateX(24px);
+}
+
+.theme-toggle:focus-visible .toggle-track {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-track,
+  .toggle-icon,
+  .toggle-thumb { transition: none; }
+}
 </style>

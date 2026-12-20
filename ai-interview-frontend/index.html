@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem('ai-interview-theme')||'dark'}catch(e){}</script>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('ai-interview-theme')||'light'}catch(e){}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>智面 AI - 智能模拟面试平台 | AI 简历分析 + 实时面试评分</title>
   <meta name="description" content="智面 AI 是基于大模型的智能模拟面试平台。上传简历，AI 自动生成个性化面试题，实时评分反馈，生成综合评估报告。免费使用，提升面试通过率。" />
@@ -19,10 +19,21 @@
   <meta name="twitter:description" content="上传简历，AI 帮你模拟面试，实时评分反馈" />
   <meta name="twitter:image" content="https://zhangzhengqiang.xyz/og-image.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="icon" type="image/png" href="/site-logo.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/site-logo.png" />
+
+  <!-- 字体非阻塞加载：不阻塞首屏渲染，字体到达后自动应用；断网时回落到系统字体 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link
+    rel="preload"
+    as="style"
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+    onload="this.onload=null;this.rel='stylesheet'"
+  >
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;600;700&display=swap">
+  </noscript>
 </head>
 <body>
   <div id="app"></div>

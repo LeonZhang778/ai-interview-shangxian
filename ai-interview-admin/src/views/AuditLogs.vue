@@ -9,23 +9,11 @@
     <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
       <select v-model="filterAction" @change="page=1;loadLogs()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--admin-border);font-size:13px;background:var(--admin-bg-content);color:var(--admin-text-primary)">
         <option value="">全部操作</option>
-        <option value="login">登录</option>
-        <option value="create">创建</option>
-        <option value="update">更新</option>
-        <option value="delete">删除</option>
-        <option value="disable">禁用</option>
-        <option value="enable">启用</option>
-        <option value="approve">审核通过</option>
-        <option value="reject">审核拒绝</option>
+        <option v-for="(label, value) in actionLabels" :key="value" :value="value">{{ label }}</option>
       </select>
       <select v-model="filterTarget" @change="page=1;loadLogs()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--admin-border);font-size:13px;background:var(--admin-bg-content);color:var(--admin-text-primary)">
         <option value="">全部对象</option>
-        <option value="user">用户</option>
-        <option value="experience">面经</option>
-        <option value="announcement">公告</option>
-        <option value="admin">管理员</option>
-        <option value="setting">设置</option>
-        <option value="feedback">反馈</option>
+        <option v-for="(label, value) in targetLabels" :key="value" :value="value">{{ label }}</option>
       </select>
       <input v-model="dateFrom" type="date" @change="page=1;loadLogs()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--admin-border);font-size:13px;background:var(--admin-bg-content);color:var(--admin-text-primary)" placeholder="开始日期" />
       <input v-model="dateTo" type="date" @change="page=1;loadLogs()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--admin-border);font-size:13px;background:var(--admin-bg-content);color:var(--admin-text-primary)" placeholder="结束日期" />
@@ -81,8 +69,14 @@ const filterTarget = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
 
-const actionLabels = { login: '登录', create: '创建', update: '更新', delete: '删除', disable: '禁用', enable: '启用', approve: '审核通过', reject: '审核拒绝' }
-const targetLabels = { user: '用户', experience: '面经', announcement: '公告', admin: '管理员', setting: '设置', feedback: '反馈' }
+const actionLabels = { login: '登录', request: '申请', create: '创建', update: '更新', delete: '删除', disable: '禁用', enable: '启用', approve: '审核通过', reject: '审核拒绝',
+  list: '查看列表', view: '查看详情', download: '下载原件', export: '导出', cleanup: '清理',
+  change_password: '修改密码', reset_password: '重置密码', batch_update: '批量修改',
+  test_connection: '测试连接', fetch_models: '获取模型', add_model: '添加模型', activate: '激活',
+  retry: '重试', terminate: '终止', update_status: '更新状态', reply: '回复', review: '审核', batch_review: '批量审核' }
+const targetLabels = { user: '用户', experience: '面经', announcement: '公告', admin: '管理员', setting: '设置', feedback: '反馈',
+  storage_credentials: '存储临时凭证', guest_users: '游客', resume: '简历', interview: '面试', ai_provider: 'AI 服务商', audit_log: '操作日志',
+  media_task: '媒体任务', waiting_list: '候选名单' }
 
 function formatDate(str) {
   if (!str) return ''

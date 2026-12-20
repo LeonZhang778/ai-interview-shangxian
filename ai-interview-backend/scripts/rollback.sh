@@ -9,8 +9,8 @@
 #      回退代码可能因 schema 不匹配而报错 —— 这类情况需要人工处理迁移。
 #   2. 回滚目标依赖本地镜像仓库中仍保留该镜像。CI 的清理步骤已改为
 #      「保留当前 + 回滚目标」，因此正常情况下回滚目标一定还在。
-#   3. 前端 dist 由宿主机 nginx 直接挂载（不是镜像内容），所以回滚镜像
-#      不会回滚前端。前端如需回退请用 git 操作 dist 目录。
+#   3. 新版镜像包含两端页面，回滚时同步切换。仅旧版镜像可显式使用
+#      LEGACY_DIST=1 复用仓库 dist，需先人工确认其对应的版本。
 #
 # 用法：
 #   bash scripts/rollback.sh                 # 回滚到 .last_good_image
@@ -81,13 +81,15 @@ current="$(current_image)"
 log "当前镜像: ${current:-未知}"
 log "回滚目标: $target"
 
-if [ "$current" = "$target" ]; then
-  log "当前已运行该镜像，无需回滚。"
-  exit 0
-fi
-
-log "开始回滚（仅 app / celery-worker / celery-beat）..."
+log "开始回滚应用、任务服务和两端页面..."
 export BACKEND_IMAGE="$target"
+source scripts/release-static.sh
+if [[ ${LEGACY_DIST:-0} == 1 ]]; then
+  export RELEASE_STATIC_ROOT=..
+  validate_release_static "$RELEASE_STATIC_ROOT" legacy
+else
+  prepare_release_static "$target"
+fi
 
 for svc in "${SERVICES[@]}"; do
   log "  重建容器: $svc"
@@ -113,6 +115,10 @@ if [ "$healthy" != "true" ]; then
   docker logs ai-interview-app --tail 80 || true
   exit 1
 fi
+
+docker compose up -d --force-recreate --no-deps nginx
+verify_release_static http://127.0.0.1:8080 "${LEGACY_DIST:-0}"
+persist_release
 
 # 回滚成功后，把「上个目标」记为新的回滚目标会丢信息，因此这里保留文件不动，
 # 由下一次 CI 部署时重新写入。

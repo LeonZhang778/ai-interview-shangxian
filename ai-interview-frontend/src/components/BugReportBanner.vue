@@ -38,14 +38,12 @@
       ref="toggleEl"
       class="bug-toggle"
       title="意见反馈（按住可拖动调整位置）"
-      aria-label="意见反馈，可拖动调整位置"
+      aria-label="提交反馈，可拖动调整位置"
       @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
       @click="onClick"
     >
-      <BaseIcon name="snake" :size="22" />
+      <img class="bug-mascot" src="/feedback-mascot.png" alt="" aria-hidden="true" draggable="false" />
+      <span class="bug-toggle-label" aria-hidden="true">反馈</span>
     </button>
   </div>
 </template>
@@ -200,10 +198,16 @@ function onWindowResize() {
 onMounted(() => {
   loadPosition()
   window.addEventListener('resize', onWindowResize)
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onWindowResize)
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
 })
 
 async function submitFeedback() {
@@ -245,7 +249,7 @@ async function submitFeedback() {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--accent-primary);
-  color: var(--bg-base);
+  color: var(--on-accent);
   cursor: grab;
   touch-action: none; /* 触屏拖动时不触发页面滚动 */
   user-select: none;
@@ -254,7 +258,27 @@ async function submitFeedback() {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  overflow: visible;
 }
+/* 可见文字标签：不能再只有 aria-label 而没有可见文本（评审 C8） */
+.bug-toggle-label {
+  position: absolute;
+  left: 50%;
+  bottom: -17px;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bug-mascot { width: 34px; height: 34px; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+
 .bug-toggle:hover {
   transform: none;
   opacity: 0.85;
@@ -362,7 +386,7 @@ async function submitFeedback() {
   width: 100%;
   padding: 10px;
   background: var(--accent-primary);
-  color: var(--bg-base);
+  color: var(--on-accent);
   border: 1px solid var(--accent-primary);
   border-radius: var(--radius-md);
   font-size: 14px;

@@ -24,6 +24,7 @@ function processQueue(error, token) {
 api.interceptors.response.use(
   res => {
     const data = res.data
+    if (data instanceof Blob) return data
     if (data.code === 200) return data.data
     return Promise.reject(new Error(data.message || '请求失败'))
   },
@@ -65,7 +66,10 @@ api.interceptors.response.use(
     }
     // 403 means the session is valid but the current admin lacks permission.
     // Keep the page and let the caller render the actionable error instead of logging out.
-    const data = err.response?.data
+    let data = err.response?.data
+    if (data instanceof Blob && data.type.includes('json')) {
+      data = await data.text().then(JSON.parse).catch(() => null)
+    }
     let msg = data?.message || err.message || '网络错误'
     if (data?.detail) {
       msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join('; ') : data.detail

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.encoders import jsonable_encoder
-from app.exceptions.http_exceptions import APIException
+from app.shared.exceptions.http import APIException
 
 T = TypeVar('T')
 

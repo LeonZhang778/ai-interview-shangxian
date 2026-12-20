@@ -1,20 +1,22 @@
 <template>
   <div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-      <h1 style="font-size:20px">管理员管理</h1>
-      <div style="display:flex;gap:12px;align-items:center">
+      <h1 style="font-size:20px">{{ isSuperAdmin ? '管理员管理' : '我的账号' }}</h1>
+      <div v-if="isSuperAdmin" style="display:flex;gap:12px;align-items:center">
         <input v-model="emailFilter" placeholder="搜索邮箱..." style="width:200px" @input="debouncedSearch" />
         <button class="btn-primary btn-sm" @click="openCreate">+ 新建管理员</button>
       </div>
     </div>
 
-    <div class="card">
+    <p v-if="loadError" role="alert">{{ loadError }} <button class="btn-sm" @click="loadAdmins">重试</button></p>
+    <div v-else class="card">
       <table>
         <thead>
           <tr>
             <th>ID</th>
             <th>邮箱</th>
             <th>姓名</th>
+            <th>角色</th>
             <th>状态</th>
             <th>创建时间</th>
             <th>操作</th>
@@ -25,6 +27,7 @@
             <td>{{ a.id }}</td>
             <td>{{ a.email }}</td>
             <td>{{ a.first_name || '' }} {{ a.last_name || '' }}</td>
+            <td>{{ a.role === 'superadmin' ? '超级管理员' : '普通管理员' }}</td>
             <td><span :class="['badge', a.is_active ? 'badge-green' : 'badge-red']">{{ a.is_active ? '正常' : '禁用' }}</span></td>
             <td>{{ formatDate(a.created_at) }}</td>
             <td class="action-cell">
@@ -35,7 +38,7 @@
             </td>
           </tr>
           <tr v-if="admins.length === 0">
-            <td colspan="6" style="text-align:center;color:#9ca3af;padding:40px">暂无数据</td>
+            <td colspan="7" style="text-align:center;color:#9ca3af;padding:40px">暂无数据</td>
           </tr>
         </tbody>
       </table>
@@ -51,6 +54,13 @@
     <div class="modal-mask" v-if="showCreate" @click.self="showCreate = false">
       <div class="modal">
         <h3>新建管理员</h3>
+        <div v-if="isSuperAdmin" class="form-group">
+          <label>角色</label>
+          <select v-model="createForm.role">
+            <option value="admin">普通管理员</option>
+            <option value="superadmin">超级管理员</option>
+          </select>
+        </div>
         <div class="form-group">
           <label>邮箱</label>
           <input v-model="createForm.email" type="email" placeholder="admin@example.com" />
@@ -81,6 +91,13 @@
     <div class="modal-mask" v-if="showEdit" @click.self="showEdit = false">
       <div class="modal">
         <h3>编辑管理员</h3>
+        <div v-if="isSuperAdmin" class="form-group">
+          <label>角色</label>
+          <select v-model="editForm.role">
+            <option value="admin">普通管理员</option>
+            <option value="superadmin">超级管理员</option>
+          </select>
+        </div>
         <div class="form-group">
           <label>邮箱</label>
           <input v-model="editForm.email" type="email" />
@@ -95,7 +112,7 @@
             <input v-model="editForm.last_name" />
           </div>
         </div>
-        <div class="form-group">
+        <div v-if="isSuperAdmin" class="form-group">
           <label style="display:flex;align-items:center;gap:8px">
             <input type="checkbox" v-model="editForm.is_active" style="width:auto" />
             启用状态
@@ -164,7 +181,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { adminApi } from '../api'
+import { adminApi, authApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const authStore = useAuthStore()
@@ -183,8 +200,8 @@ const showDelete = ref(false)
 const modalLoading = ref(false)
 const modalError = ref('')
 
-const createForm = reactive({ email: '', first_name: '', last_name: '', password: '' })
-const editForm = reactive({ id: null, email: '', first_name: '', last_name: '', is_active: true })
+const createForm = reactive({ email: '', first_name: '', last_name: '', role: 'admin', password: '' })
+const editForm = reactive({ id: null, email: '', first_name: '', last_name: '', role: 'admin', is_active: true })
 const changePwdTarget = ref(null)
 const changePwdForm = reactive({ current_password: '', new_password: '' })
 const resetPwdTarget = ref(null)
@@ -201,7 +218,7 @@ function canChangePassword(admin) {
 }
 
 function canResetPassword(admin) {
-  return isSuperAdmin.value || isCurrentAdmin(admin)
+  return isSuperAdmin.value
 }
 
 function canEdit(admin) {
@@ -217,13 +234,25 @@ function formatDate(str) {
   return new Date(str).toLocaleString('zh-CN')
 }
 
+const loadError = ref('')
 async function loadAdmins() {
+  loadError.value = ''
   try {
+    if (!authStore.adminId || !authStore.role) authStore.setAdminInfo(await authApi.me())
+    if (!isSuperAdmin.value) {
+      admins.value = [await adminApi.detail(authStore.adminId)]
+      total.value = 1
+      return
+    }
     const data = await adminApi.list({ page: page.value, per_page: perPage, email: emailFilter.value || undefined })
     if (!Array.isArray(data?.items)) throw new Error('管理员列表响应格式错误')
     admins.value = data.items
     total.value = Number(data.total || 0)
-  } catch (e) { console.error(e) }
+  } catch (e) {
+    admins.value = []
+    total.value = 0
+    loadError.value = e.message || '账号信息加载失败'
+  }
 }
 
 function debouncedSearch() {
@@ -238,13 +267,13 @@ function resetModal() {
 
 function openCreate() {
   resetModal()
-  Object.assign(createForm, { email: '', first_name: '', last_name: '', password: '' })
+  Object.assign(createForm, { email: '', first_name: '', last_name: '', role: 'admin', password: '' })
   showCreate.value = true
 }
 
 function openEdit(admin) {
   resetModal()
-  Object.assign(editForm, { id: admin.id, email: admin.email, first_name: admin.first_name || '', last_name: admin.last_name || '', is_active: admin.is_active })
+  Object.assign(editForm, { id: admin.id, email: admin.email, first_name: admin.first_name || '', last_name: admin.last_name || '', role: admin.role, is_active: admin.is_active })
   showEdit.value = true
 }
 
@@ -286,7 +315,15 @@ async function handleEdit() {
   if (!editForm.email) { modalError.value = '邮箱为必填项'; return }
   modalLoading.value = true
   try {
-    await adminApi.update(editForm.id, { email: editForm.email, first_name: editForm.first_name || null, last_name: editForm.last_name || null, is_active: editForm.is_active })
+    await adminApi.update(editForm.id, { email: editForm.email, first_name: editForm.first_name || null, last_name: editForm.last_name || null, ...(isSuperAdmin.value ? { role: editForm.role, is_active: editForm.is_active } : {}) })
+    if (isCurrentAdmin(editForm)) {
+      if (!editForm.is_active) {
+        await authStore.logout()
+        window.location.assign('/admin/login')
+        return
+      }
+      authStore.setAdminInfo(editForm)
+    }
     showEdit.value = false
     await loadAdmins()
   } catch (e) { modalError.value = e.message }

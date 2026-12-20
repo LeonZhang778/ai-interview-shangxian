@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="learning-notes-page">
     <div class="page-header">
       <h1>学习笔记</h1>
@@ -41,7 +41,7 @@
           闪卡复习
         </router-link>
         <router-link v-if="authStore.isLoggedIn" class="mode-tab mode-link" to="/mistakes">
-          错题仪表盘
+          我的错题
         </router-link>
       </div>
 
@@ -673,12 +673,12 @@ onMounted(async () => {
   font-size: 13px;
 }
 .error-message {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   background: rgba(128, 128, 128, 0.14);
   border: 1px solid rgba(128, 128, 128, 0.3);
 }
 .success-message {
-  color: #A3A3A3;
+  color: var(--text-secondary);
   background: rgba(163, 163, 163, 0.14);
   border: 1px solid rgba(163, 163, 163, 0.3);
 }
@@ -751,7 +751,7 @@ onMounted(async () => {
 .mode-tab.active {
   background: var(--accent-primary);
   border-color: rgba(128, 128, 128,0.5);
-  color: var(--bg-base);
+  color: var(--on-accent);
 }
 .mode-add {
   border-style: dashed;
@@ -971,7 +971,7 @@ onMounted(async () => {
   padding: 8px 16px;
   border-radius: 8px;
   font-size: 13px;
-  color: var(--bg-base);
+  color: #fff;
   background: var(--accent-primary);
   border: none;
   cursor: pointer;
@@ -1022,7 +1022,7 @@ onMounted(async () => {
   display: inline-block;
   margin-top: 16px;
   padding: 10px 24px;
-  background: var(--accent-primary); color: var(--bg-base);
+  background: var(--accent-primary); color: var(--on-accent);
   border-radius: 8px;
   text-decoration: none;
   font-size: 14px;
@@ -1078,11 +1078,11 @@ onMounted(async () => {
 }
 .card-badge.draft {
   background: rgba(128, 128, 128,0.15);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .card-badge.source {
   background: rgba(128, 128, 128,0.15);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .card-meta {
   display: flex;
@@ -1102,7 +1102,7 @@ onMounted(async () => {
 }
 .meta-public {
   font-size: 12px;
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .card-tags {
   display: flex;
@@ -1157,7 +1157,7 @@ onMounted(async () => {
   background: rgba(128, 128, 128, 0.12);
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 6px;
-  color: var(--accent-light, #A3A3A3);
+  color: var(--accent-light, var(--text-secondary));
   font-size: 11px;
   cursor: pointer;
   transition: all 0.2s;
@@ -1172,7 +1172,7 @@ onMounted(async () => {
   background: rgba(128, 128, 128, 0.12);
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 6px;
-  color: var(--accent-light, #A3A3A3);
+  color: var(--accent-light, var(--text-secondary));
   font-size: 11px;
   cursor: pointer;
   transition: all 0.2s;
@@ -1186,7 +1186,7 @@ onMounted(async () => {
 .btn-export-word {
   background: rgba(128, 128, 128, 0.12);
   border-color: rgba(128, 128, 128, 0.28);
-  color: #A3A3A3;
+  color: var(--text-secondary);
 }
 .btn-export-word:hover {
   background: rgba(128, 128, 128, 0.22);

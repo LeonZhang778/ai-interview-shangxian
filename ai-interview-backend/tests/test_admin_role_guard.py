@@ -21,7 +21,7 @@ from sqlalchemy.sql.elements import BindParameter
 from app.exceptions.http_exceptions import APIException
 from app.models.admin import Admin, UserRole
 from app.schemas.backoffice.admin import AdminCreate, AdminUpdate
-from app.services.backoffice.admin import admin_service
+from app.modules.backoffice.admin import admin_service
 
 
 def _iter_leaf_criteria(clause):
@@ -73,6 +73,9 @@ class _AdminDb:
 
     def __init__(self, admins):
         self.admins = list(admins)
+
+    async def commit(self):
+        return None
 
     async def execute(self, query):
         filters = _eq_filters(query)

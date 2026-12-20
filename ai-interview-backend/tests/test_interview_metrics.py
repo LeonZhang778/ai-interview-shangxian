@@ -1,4 +1,4 @@
-from app.services.common.interview_metrics import InterviewMetrics
+from app.modules.interview.metrics import InterviewMetrics
 
 
 def test_interview_metrics_counts_and_summarizes_timings():

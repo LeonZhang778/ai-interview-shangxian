@@ -22,3 +22,7 @@ export function changePassword(oldPassword, newPassword) {
     new_password: newPassword
   })
 }
+
+export function deleteAccount(password) {
+  return api.delete('/auth/me', { data: { password } })
+}

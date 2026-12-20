@@ -1,7 +1,7 @@
 import asyncio
 from fastapi import APIRouter, Depends, UploadFile, File, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import get_db
+from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
 from app.schemas.client.auth import (
     UserRegister, RegisterResponse, Login, AuthToken, AccessToken,
@@ -10,12 +10,12 @@ from app.schemas.client.auth import (
     PasswordResetToken, ResetPassword
 )
 from app.schemas.client.user import UserProfile
-from app.services.client.auth import client_auth_service
-from app.services.common.setting_service import get_setting_bool
+from app.modules.auth.service import client_auth_service
+from app.infrastructure.database.settings import get_setting_bool
 from app.schemas.response import ApiResponse
 from app.models.user import User
-from app.utils.file_names import matches_image_signature, safe_uuid_filename
-from app.utils.request import get_client_ip
+from app.shared.utils.file_names import matches_image_signature, safe_uuid_filename
+from app.shared.utils.request import get_client_ip
 from pydantic import BaseModel
 from typing import Optional
 import os
@@ -188,10 +188,7 @@ async def update_profile(
 ):
     """更新当前用户资料"""
     update_data = data.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(current_user, key, value)
-    await db.commit()
-    await db.refresh(current_user)
+    await client_auth_service.update_profile(db, current_user, update_data)
     return ApiResponse.success(data={"message": "资料更新成功"})
 
 
@@ -233,14 +230,29 @@ async def upload_avatar(
     with open(filepath, "wb") as f:
         f.write(content)
 
-    current_user.avatar = f"/uploads/avatars/{filename}"
-    await db.commit()
-    return ApiResponse.success(data={"avatar": current_user.avatar})
+    avatar_url = f"/uploads/avatars/{filename}"
+    await client_auth_service.set_avatar(db, current_user, avatar_url)
+    return ApiResponse.success(data={"avatar": avatar_url})
 
 
 class ChangePassword(BaseModel):
     old_password: str
     new_password: str
+
+
+class DeleteAccountRequest(BaseModel):
+    password: Optional[str] = None
+
+
+@router.delete("/me")
+async def delete_account(
+    data: DeleteAccountRequest = DeleteAccountRequest(),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """注销当前账号并删除账号关联数据。"""
+    result = await client_auth_service.delete_account(db, current_user, data.password)
+    return ApiResponse.success(data=result)
 
 
 @router.post("/me/change-password")
@@ -250,12 +262,9 @@ async def change_password(
     db: AsyncSession = Depends(get_db)
 ):
     """修改用户密码"""
-    if not await asyncio.to_thread(current_user.verify_password, data.old_password):
-        return ApiResponse.error(message="当前密码不正确")
-
     if len(data.new_password) < 6:
         return ApiResponse.error(message="新密码至少6位")
 
-    current_user.hashed_password = await asyncio.to_thread(User.get_password_hash, data.new_password)
-    await db.commit()
+    if not await client_auth_service.change_password(db, current_user, data.old_password, data.new_password):
+        return ApiResponse.error(message="当前密码不正确")
     return ApiResponse.success(data={"message": "密码修改成功"})

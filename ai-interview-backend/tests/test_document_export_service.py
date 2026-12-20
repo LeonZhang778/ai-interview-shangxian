@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
-from app.services.client.document_export_service import document_export_service
+from app.modules.report.document_export import document_export_service
 
 
 WORD_TEXT = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"

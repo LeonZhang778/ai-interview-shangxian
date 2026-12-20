@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <Transition name="banner-slide">
     <div
       v-if="visible && currentAnnouncement"
@@ -204,14 +204,14 @@ watch(currentIndex, () => {
 .level-P0 {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
-  color: var(--bg-base);
+  color: var(--on-accent);
   box-shadow: var(--shadow-sm);
 }
 .level-P0::after {
   background: var(--accent-light);
   opacity: 0.9;
 }
-.level-P0 .banner-icon { color: var(--bg-base); }
+.level-P0 .banner-icon { color: var(--on-accent); }
 .level-P0 .banner-detail-btn {
   background: var(--bg-base);
   color: var(--accent-primary);
@@ -243,7 +243,7 @@ watch(currentIndex, () => {
 .level-P1 .banner-icon { color: var(--accent-primary); }
 .level-P1 .banner-detail-btn {
   background: var(--accent-primary);
-  color: var(--bg-base);
+  color: var(--on-accent);
   border: 1px solid var(--accent-primary);
 }
 .level-P1 .banner-detail-btn:hover {

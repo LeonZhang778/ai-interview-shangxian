@@ -650,7 +650,7 @@ function clamp(value, min, max) {
   justify-content: center;
   overflow: hidden;
   border-radius: 8px;
-  background: #111111;
+  background: var(--code-bg);
   border: 1px solid rgba(255,255,255,.06);
 }
 .stage-placeholder {
@@ -683,7 +683,7 @@ function clamp(value, min, max) {
   width: 100%;
   max-height: 420px;
   aspect-ratio: 16 / 9;
-  background: #000;
+  background: var(--bg-base);
   overflow: hidden;
 }
 .preview-cover {

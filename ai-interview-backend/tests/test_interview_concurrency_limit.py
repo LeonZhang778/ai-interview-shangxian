@@ -13,7 +13,7 @@ from sqlalchemy.sql.elements import BindParameter
 from app.core.config import settings
 from app.exceptions.http_exceptions import ValidationError
 from app.models.interview import Interview
-from app.services.client.interview_service import InterviewService
+from app.modules.interview.service import InterviewService
 
 
 def _iter_leaf_criteria(clause):
