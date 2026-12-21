@@ -1,46 +1,96 @@
 <p align="center">
-  <img src="ai-interview-frontend/public/site-logo.png" alt="智面 AI-Interview" width="112" />
-</p>
-
-<h1 align="center">AI-Interview · 智面</h1>
-
-<p align="center">
-  面向求职者的 AI 面试与成长平台：从简历解析、岗位面试，到反馈复盘与持续练习。
+  <a href="https://zhangzhengqiang.xyz/"><img src="readme-assets/interview-flow.svg" width="100%" alt="智面 AI-Interview · 面试前，先把回答练好。前端开发、后端开发和产品经理的面试官轮流提问，点击进入智面。" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LeonZhang778/ai-interview-shangxian/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/LeonZhang778/ai-interview-shangxian/main.yml?branch=main&label=deploy" alt="Deploy workflow" /></a>
-  <a href="https://github.com/LeonZhang778/ai-interview-shangxian/stargazers"><img src="https://img.shields.io/github/stars/LeonZhang778/ai-interview-shangxian?style=flat&label=stars" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12" />
-  <img src="https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white" alt="Vue 3" />
-  <img src="https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
+  <strong><a href="https://zhangzhengqiang.xyz/">开始面试 ↗</a></strong>　·　<a href="#试答一题">试答一题</a>　·　<a href="#功能预览">功能预览</a>　·　<a href="#本地开发">本地开发</a>　·　<a href="#架构与目录">架构与目录</a>　·　<a href="#测试与发布">测试与发布</a>　·　<a href="README-en.md">English</a>
 </p>
 
-<p align="center">
-  <a href="https://zhangzhengqiang.xyz/">在线体验</a> ·
-  <a href="#功能预览">功能预览</a> ·
-  <a href="#本地开发">本地开发</a> ·
-  <a href="#架构与目录">架构与目录</a> ·
-  <a href="#测试与发布">测试与发布</a> ·
-  <a href="README-en.md">English</a>
-</p>
+**智面 AI-Interview** 是一个基于简历的模拟面试平台。带上目标岗位，用文字或语音和 AI 面试官练一轮，再对照逐题反馈，把没说清楚的地方重新答一遍。
 
-<p align="center">
-  <img src="readme-assets/interview-flow.svg" alt="从简历解析到多轮面试、评估报告与学习复盘" width="820" />
-</p>
+## 试答一题
+
+选一个岗位，先想想你会怎么回答，再展开看第一次回答漏了什么。
+
+<details>
+<summary><strong>前端开发</strong>　你在简历里提到首屏优化，怎么证明这次优化真的有效？</summary>
+
+> **第一次回答**　我压缩了图片，也做了懒加载，页面感觉快了很多。
+
+**面试官想听的是证据。** 用哪个指标衡量“快”？两次测试的设备和网络条件一样吗？
+
+![前端重答：在同一机型和网络下各测十次，比较优化前后的最大内容绘制时间中位数](readme-assets/retry-frontend.png)
+
+</details>
+
+<details>
+<summary><strong>后端开发</strong>　大促时一个热门商品的缓存突然失效，你会怎么保护数据库？</summary>
+
+> **第一次回答**　我会给缓存加锁，查完数据库再把数据写回去。
+
+**还有一批请求没拿到锁。** 它们会等多久？如果重建缓存的请求也失败了，怎么避免所有请求一起打到数据库？
+
+![后端重答：按商品 ID 加互斥锁，持锁后再次检查缓存，其他请求短暂退避，超时限流](readme-assets/retry-backend.png)
+
+</details>
+
+<details>
+<summary><strong>产品经理</strong>　你负责的注册流程改版后，转化率下降了，第一步会看什么？</summary>
+
+> **第一次回答**　我会联系用户做访谈，看看他们觉得哪里不好用。
+
+**先确定流失发生在哪里。** 改版前后的统计口径一致吗？哪个步骤、哪类用户的变化最大？这会决定你找谁访谈。
+
+![产品经理重答：核对埋点和统计口径，按渠道和设备拆分注册漏斗，再访谈流失用户](readme-assets/retry-product.png)
+
+</details>
 
 ## 功能预览
 
-上传简历，填写目标岗位和职位描述，先看简历与岗位要求的差距，再选择文字或实时语音面试。面试结束后，可以从报告中挑出薄弱项，针对性练习，再对比不同轮次的表现。
+以下是智面用户端的实际界面。简历、对话和评分使用演示数据，点击各阶段标题可展开或收起截图。
 
-| 简历上传 | 面试报告 |
-| :---: | :---: |
-| ![上传简历并准备面试](ai-interview-frontend/public/screenshots/shot-upload.png) | ![查看面试评估与反馈](ai-interview-frontend/public/screenshots/shot-report.png) |
+<details>
+<summary><strong>01　选择岗位</strong> · 在首页切换面试官，看看不同岗位会问什么</summary>
 
-- **文字面试**：流式显示面试官的提问与反馈，围绕简历经历和岗位要求展开多轮问答。
-- **实时语音面试**：全屏人像配实时字幕。面试官可以根据回答追问或换题，你也可以打断、反问、静音或暂停。面试官结束面试时，客户端会等告别语音播放完再自动挂断。录音可选择保存到本地。
-- **复盘与交流**：查看和分享评估报告，用闪卡、错题和笔记巩固薄弱项，也可以浏览、收藏或发布面经。
-- **生图与媒体工具**：按提示词生成图片、查看历史任务并下载结果。音视频转换、压缩、裁剪、合并和音轨提取等耗时操作由后台任务处理。
+![智面首页：切换前端开发、后端开发、产品经理三组示例，也可以免注册体验](readme-assets/product-home.png)
+
+</details>
+
+<details>
+<summary><strong>02　准备面试</strong> · 上传简历，填写目标岗位和职位描述</summary>
+
+简历里写了“负责商城首屏性能优化”，职位描述又要求能用数据定位性能瓶颈。两条线索放在一起，就有了下面这道面试题。
+
+![上传示例简历，设置前端开发工程师岗位，填写商城首页性能优化相关的工作要求](readme-assets/upload.png)
+
+</details>
+
+<details open>
+<summary><strong>03　实时语音</strong> · 全屏人像、实时字幕和连续追问</summary>
+
+![前端开发工程师语音面试：面试官询问如何证明首屏优化有效，正在听取回答，下方可静音、暂停或结束](readme-assets/live.png)
+
+面试官会根据回答追问或换题。你可以直接打断、反问，也可以静音或暂停。面试官主动结束时，系统会等告别语音播完再自动挂断。录音可选择保存在本地。
+
+不方便开麦时，可以选择**文字面试**，逐步查看面试官的提问和反馈。
+
+</details>
+
+<details>
+<summary><strong>04　逐题复盘</strong> · 查看原答、评分依据和改进建议，记录错题</summary>
+
+这份示例报告里，“数据验证”得分最低。展开第一题，对照原答和建议，就能看出为什么“感觉快了很多”还不够。
+
+![前端开发面试报告：各维度得分、逐题原答和补充测试数据的建议](readme-assets/report.png)
+
+[回到首屏优化题，对比两次回答 ↑](#试答一题)
+
+</details>
+
+**面试之外**
+
+- **练习与交流**：从复盘总览查看历次表现，重答错题，用闪卡和笔记巩固薄弱项，也可以浏览、收藏或发布面经。
+- **生图与媒体工具**：按提示词生成图片，查看历史任务并下载结果。音视频转换、压缩、裁剪、合并和音轨提取由后台任务处理。
 - **运营管理**：配置模型与语音服务、实时试音，管理用户、面试、公告、反馈和任务，查看访问统计及审计记录。
 
 ## 本地开发
