@@ -229,7 +229,7 @@ onMounted(loadAnnouncements)
   border-radius: 4px;
   font-weight: 700;
 }
-.level-P0 { background: var(--admin-bg-sidebar); color: var(--admin-text-sidebar-active); }
+.level-P0 { background: #b91c1c; color: #fff; }
 .level-P1 { background: var(--admin-primary-soft); color: var(--admin-primary); }
 .level-P2 { background: var(--admin-bg-muted); color: var(--admin-text-secondary); }
 

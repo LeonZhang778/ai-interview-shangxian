@@ -60,9 +60,9 @@
         <h3 class="chart-title">访客地理分布</h3>
         <div class="geo-row">
           <div class="geo-block">
-            <h4 class="geo-subtitle">国家 Top 10</h4>
+            <h4 class="geo-subtitle">国家/地区前 10 名</h4>
             <table>
-              <thead><tr><th>#</th><th>国家</th><th>访问数</th></tr></thead>
+              <thead><tr><th>#</th><th>国家/地区</th><th>访问数</th></tr></thead>
               <tbody>
                 <tr v-for="(r, i) in geo.top_countries" :key="r.name">
                   <td>{{ i + 1 }}</td>
@@ -74,9 +74,9 @@
             </table>
           </div>
           <div class="geo-block">
-            <h4 class="geo-subtitle">省份 Top 10</h4>
+            <h4 class="geo-subtitle">省/州/地区前 10 名</h4>
             <table>
-              <thead><tr><th>#</th><th>省份</th><th>访问数</th></tr></thead>
+              <thead><tr><th>#</th><th>省/州/地区</th><th>访问数</th></tr></thead>
               <tbody>
                 <tr v-for="(r, i) in geo.top_provinces" :key="r.name">
                   <td>{{ i + 1 }}</td>

@@ -3,8 +3,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infrastructure.database.session import transaction
+from app.modules.auth.account_deletion import remove_account_files, stage_account_data_deletion
 from app.modules.user.repository import user_repository
-from app.shared.audit import log_audit
+from app.shared.audit import log_audit, stage_audit
 
 
 class UserService:
@@ -47,22 +49,28 @@ class UserService:
         self, db: AsyncSession, *, admin_id: int, days: int
     ) -> dict[str, Any]:
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        count = await user_repository.count_inactive_guests(db, cutoff)
-        if count == 0:
-            return {"deleted": 0, "message": "没有需要清理的游客用户"}
+        count = 0
+        paths = []
+        avatars = []
+        async with transaction(db):
+            # Hold row locks through the audit commit; bound each batch of SQL parameters.
+            while guests := await user_repository.lock_inactive_guests(db, cutoff, limit=200):
+                user_ids = [user_id for user_id, _ in guests]
+                paths.extend(await stage_account_data_deletion(db, user_ids))
+                avatars.extend(avatar for _, avatar in guests if avatar)
+                deleted = await user_repository.delete_guest_users(db, user_ids)
+                if deleted != len(user_ids):
+                    raise RuntimeError("游客清理数量不一致，已取消本次清理")
+                count += deleted
 
-        user_ids = await user_repository.list_inactive_guest_ids(db, cutoff)
-        if user_ids:
-            await user_repository.delete_guest_users(db, user_ids)
+            if not count:
+                return {"deleted": 0, "message": "没有需要清理的游客用户"}
+            stage_audit(
+                db, admin_id, "cleanup", "guest_users",
+                detail=f"清理 {count} 个超过 {days} 天未活跃的游客用户",
+            )
 
-        await log_audit(
-            db,
-            admin_id,
-            "cleanup",
-            "guest_users",
-            None,
-            f"清理 {count} 个超过 {days} 天未活跃的游客用户",
-        )
+        remove_account_files(paths, avatars)
         return {"deleted": count}
 
 

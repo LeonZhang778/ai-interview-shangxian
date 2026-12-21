@@ -10,6 +10,7 @@ from app.models.image_task import ImageTask
 from app.models.interview import Interview
 from app.models.page_view import PageView
 from app.models.user import User
+from app.modules.backoffice.geo_names import COUNTRIES, PROVINCES, top_regions
 
 
 def _value_for_day(rows, days: int, start_date: datetime) -> dict[str, list]:
@@ -72,22 +73,18 @@ async def get_geo_distribution(db: AsyncSession) -> dict[str, list | int]:
         select(PageView.country, func.count().label("count"))
         .where(PageView.country.isnot(None))
         .group_by(PageView.country)
-        .order_by(func.count().desc())
-        .limit(10)
     )
     province_result = await db.execute(
         select(PageView.province, func.count().label("count"))
         .where(PageView.province.isnot(None))
         .group_by(PageView.province)
-        .order_by(func.count().desc())
-        .limit(10)
     )
     unique_ips = await db.scalar(
         select(func.count(func.distinct(PageView.ip))).where(PageView.ip.isnot(None))
     ) or 0
     return {
-        "top_countries": [{"name": row.country, "count": row.count} for row in country_result.all() if row.country],
-        "top_provinces": [{"name": row.province, "count": row.count} for row in province_result.all() if row.province],
+        "top_countries": top_regions(country_result, COUNTRIES),
+        "top_provinces": top_regions(province_result, PROVINCES),
         "unique_ips": int(unique_ips),
     }
 

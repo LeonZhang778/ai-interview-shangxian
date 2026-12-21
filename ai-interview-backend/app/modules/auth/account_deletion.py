@@ -1,4 +1,4 @@
-"""User initiated account deletion and private data cleanup."""
+"""Account deletion and private data cleanup for members and inactive guests."""
 
 import logging
 from pathlib import Path
@@ -85,15 +85,10 @@ def _safe_media_path(storage_key: str | None) -> Path | None:
     return None
 
 
-async def delete_user_account(db: AsyncSession, user: User) -> dict:
-    """Delete a user's account and all user owned data in one DB transaction.
-
-    Interviews are private user data and are deleted with the account. References
-    from other users' interviews to this user's resume or experience are nulled
-    first so community content and historical practice sessions remain valid.
-    """
+async def stage_account_data_deletion(db: AsyncSession, user_ids: list[int]) -> list[Path]:
+    """Remove dependent rows without committing. Only unlink files after commit."""
     resume_result = await db.execute(
-        select(Resume).where(Resume.user_id == user.id)
+        select(Resume).where(Resume.user_id.in_(user_ids))
     )
     resumes = list(resume_result.scalars().all())
     resume_ids = _as_ids(r.id for r in resumes)
@@ -106,31 +101,31 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
                 logger.warning("invalid resume path during account deletion: %s", resume.file_url)
 
     interview_result = await db.execute(
-        select(Interview.id).where(Interview.user_id == user.id)
+        select(Interview.id).where(Interview.user_id.in_(user_ids))
     )
     interview_ids = _as_ids(row[0] for row in interview_result.all())
 
     experience_result = await db.execute(
-        select(Experience.id).where(Experience.author_id == user.id)
+        select(Experience.id).where(Experience.author_id.in_(user_ids))
     )
     experience_ids = _as_ids(row[0] for row in experience_result.all())
 
     note_result = await db.execute(
-        select(LearningNote.id).where(LearningNote.user_id == user.id)
+        select(LearningNote.id).where(LearningNote.user_id.in_(user_ids))
     )
     note_ids = _as_ids(row[0] for row in note_result.all())
 
     notebook_result = await db.execute(
-        select(Notebook.id).where(Notebook.user_id == user.id)
+        select(Notebook.id).where(Notebook.user_id.in_(user_ids))
     )
     notebook_ids = _as_ids(row[0] for row in notebook_result.all())
 
     media_result = await db.execute(
-        select(MediaFile.storage_key).where(MediaFile.user_id == user.id)
+        select(MediaFile.storage_key).where(MediaFile.user_id.in_(user_ids))
     )
     media_paths = [path for (storage_key,) in media_result.all() if (path := _safe_media_path(storage_key))]
     image_result = await db.execute(
-        select(ImageTask.image_url).where(ImageTask.user_id == user.id)
+        select(ImageTask.image_url).where(ImageTask.user_id.in_(user_ids))
     )
     image_paths = [path for (image_url,) in image_result.all() if (path := _safe_upload_path(image_url))]
 
@@ -138,7 +133,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
     # interactions by this user are removed.
     like_counts = await db.execute(
         select(UserLike.experience_id, func.count())
-        .where(UserLike.user_id == user.id)
+        .where(UserLike.user_id.in_(user_ids))
         .group_by(UserLike.experience_id)
     )
     for experience_id, count in like_counts.all():
@@ -149,7 +144,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
         )
     collection_counts = await db.execute(
         select(UserCollection.experience_id, func.count())
-        .where(UserCollection.user_id == user.id)
+        .where(UserCollection.user_id.in_(user_ids))
         .group_by(UserCollection.experience_id)
     )
     for experience_id, count in collection_counts.all():
@@ -161,7 +156,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
 
     note_like_counts = await db.execute(
         select(PublicNoteLike.note_id, func.count())
-        .where(PublicNoteLike.user_id == user.id)
+        .where(PublicNoteLike.user_id.in_(user_ids))
         .group_by(PublicNoteLike.note_id)
     )
     for note_id, count in note_like_counts.all():
@@ -172,7 +167,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
         )
     note_collection_counts = await db.execute(
         select(PublicNoteCollection.note_id, func.count())
-        .where(PublicNoteCollection.user_id == user.id)
+        .where(PublicNoteCollection.user_id.in_(user_ids))
         .group_by(PublicNoteCollection.note_id)
     )
     for note_id, count in note_collection_counts.all():
@@ -183,7 +178,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
         )
     note_comment_counts = await db.execute(
         select(PublicNoteComment.note_id, func.count())
-        .where(PublicNoteComment.user_id == user.id)
+        .where(PublicNoteComment.user_id.in_(user_ids))
         .group_by(PublicNoteComment.note_id)
     )
     for note_id, count in note_comment_counts.all():
@@ -197,14 +192,14 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
     await db.execute(
         update(ExperienceComment)
         .where(ExperienceComment.parent_id.in_(
-            select(ExperienceComment.id).where(ExperienceComment.user_id == user.id)
+            select(ExperienceComment.id).where(ExperienceComment.user_id.in_(user_ids))
         ))
         .values(parent_id=None)
     )
     await db.execute(
         update(PublicNoteComment)
         .where(PublicNoteComment.parent_id.in_(
-            select(PublicNoteComment.id).where(PublicNoteComment.user_id == user.id)
+            select(PublicNoteComment.id).where(PublicNoteComment.user_id.in_(user_ids))
         ))
         .values(parent_id=None)
     )
@@ -237,12 +232,12 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
 
     # Delete interaction rows created by the user, including interactions on
     # other users public notes and community submissions.
-    await db.execute(delete(PublicNoteLike).where(PublicNoteLike.user_id == user.id))
-    await db.execute(delete(PublicNoteCollection).where(PublicNoteCollection.user_id == user.id))
-    await db.execute(delete(PublicNoteComment).where(PublicNoteComment.user_id == user.id))
-    await db.execute(delete(UserLike).where(UserLike.user_id == user.id))
-    await db.execute(delete(UserCollection).where(UserCollection.user_id == user.id))
-    await db.execute(delete(ExperienceComment).where(ExperienceComment.user_id == user.id))
+    await db.execute(delete(PublicNoteLike).where(PublicNoteLike.user_id.in_(user_ids)))
+    await db.execute(delete(PublicNoteCollection).where(PublicNoteCollection.user_id.in_(user_ids)))
+    await db.execute(delete(PublicNoteComment).where(PublicNoteComment.user_id.in_(user_ids)))
+    await db.execute(delete(UserLike).where(UserLike.user_id.in_(user_ids)))
+    await db.execute(delete(UserCollection).where(UserCollection.user_id.in_(user_ids)))
+    await db.execute(delete(ExperienceComment).where(ExperienceComment.user_id.in_(user_ids)))
 
     # Delete notes and their public interaction rows before deleting notebooks.
     if note_ids:
@@ -252,8 +247,8 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
         await db.execute(delete(Flashcard).where(Flashcard.note_id.in_(note_ids)))
     if notebook_ids:
         await db.execute(update(LearningNote).where(LearningNote.notebook_id.in_(notebook_ids)).values(notebook_id=None))
-    await db.execute(delete(LearningNote).where(LearningNote.user_id == user.id))
-    await db.execute(delete(Notebook).where(Notebook.user_id == user.id))
+    await db.execute(delete(LearningNote).where(LearningNote.user_id.in_(user_ids)))
+    await db.execute(delete(Notebook).where(Notebook.user_id.in_(user_ids)))
 
     # Delete the user's community submissions and every interaction attached to
     # those submissions. Interviews that used them were unlinked above.
@@ -262,30 +257,49 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
         await db.execute(delete(UserLike).where(UserLike.experience_id.in_(experience_ids)))
         await db.execute(delete(UserCollection).where(UserCollection.experience_id.in_(experience_ids)))
         await db.execute(delete(ExperienceTag).where(ExperienceTag.experience_id.in_(experience_ids)))
-    await db.execute(delete(Experience).where(Experience.author_id == user.id))
+    await db.execute(delete(Experience).where(Experience.author_id.in_(user_ids)))
 
     # Delete the user's remaining private/application records explicitly. This
     # keeps account deletion correct even where older migrations lack CASCADE.
-    await db.execute(delete(Resume).where(Resume.user_id == user.id))
-    await db.execute(delete(Interview).where(Interview.user_id == user.id))
-    await db.execute(delete(WeaknessStat).where(WeaknessStat.user_id == user.id))
-    await db.execute(delete(Flashcard).where(Flashcard.user_id == user.id))
-    await db.execute(delete(ImageTask).where(ImageTask.user_id == user.id))
-    await db.execute(delete(MediaEvent).where(MediaEvent.user_id == user.id))
-    await db.execute(delete(MediaTask).where(MediaTask.user_id == user.id))
+    await db.execute(delete(Resume).where(Resume.user_id.in_(user_ids)))
+    await db.execute(delete(Interview).where(Interview.user_id.in_(user_ids)))
+    await db.execute(delete(WeaknessStat).where(WeaknessStat.user_id.in_(user_ids)))
+    await db.execute(delete(Flashcard).where(Flashcard.user_id.in_(user_ids)))
+    await db.execute(delete(ImageTask).where(ImageTask.user_id.in_(user_ids)))
+    await db.execute(delete(MediaEvent).where(MediaEvent.user_id.in_(user_ids)))
+    await db.execute(delete(MediaTask).where(MediaTask.user_id.in_(user_ids)))
     await db.execute(update(MediaTask).where(MediaTask.output_file_id.in_(
-        select(MediaFile.id).where(MediaFile.user_id == user.id)
+        select(MediaFile.id).where(MediaFile.user_id.in_(user_ids))
     )).values(output_file_id=None))
-    await db.execute(delete(MediaFile).where(MediaFile.user_id == user.id))
-    await db.execute(delete(Feedback).where(Feedback.user_id == user.id))
-    await db.execute(delete(Notification).where(Notification.user_id == user.id))
-    await db.execute(delete(PageView).where(PageView.user_id == user.id))
-    await db.execute(delete(Token).where(Token.user_id == user.id))
-    await db.execute(delete(CollectionGroup).where(CollectionGroup.user_id == user.id))
+    await db.execute(delete(MediaFile).where(MediaFile.user_id.in_(user_ids)))
+    await db.execute(delete(Feedback).where(Feedback.user_id.in_(user_ids)))
+    await db.execute(delete(Notification).where(Notification.user_id.in_(user_ids)))
+    await db.execute(delete(PageView).where(PageView.user_id.in_(user_ids)))
+    await db.execute(delete(Token).where(Token.user_id.in_(user_ids)))
+    await db.execute(delete(CollectionGroup).where(CollectionGroup.user_id.in_(user_ids)))
 
+    return resume_paths + media_paths + image_paths
+
+
+def remove_account_files(paths: Iterable[Path], avatars: Iterable[str | None]) -> None:
+    for path in paths:
+        _remove_file(path)
+    for avatar in avatars:
+        if avatar_path := _safe_upload_path(avatar):
+            _remove_file(avatar_path)
+
+
+async def delete_user_account(db: AsyncSession, user: User) -> dict:
+    """Delete a user's account and all user owned data in one DB transaction.
+
+    Interviews are private user data and are deleted with the account. References
+    from other users' interviews to this user's resume or experience are nulled
+    first so community content and historical practice sessions remain valid.
+    """
     # RETURNING ties the event to an actual deletion, including concurrent requests.
     event_id = None
     async with transaction(db):
+        paths = await stage_account_data_deletion(db, [user.id])
         deleted = (await db.execute(
             delete(User).where(User.id == user.id).returning(User.email, User.is_guest)
         )).one_or_none()
@@ -296,12 +310,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> dict:
             event_id = uuid4()
             db.add(AccountDeletionOutbox(id=event_id, email=email))
 
-    for path in resume_paths + media_paths + image_paths:
-        _remove_file(path)
-    avatar_path = _safe_upload_path(user.avatar)
-    if avatar_path:
-        _remove_file(avatar_path)
-
+    remove_account_files(paths, [user.avatar])
     if event_id:
         await dispatch_deletion_email(event_id)
     return {"message": "账号已注销，账号及关联数据已删除"}

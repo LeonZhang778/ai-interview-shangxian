@@ -16,6 +16,24 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = "uploads"
 GENERATED_IMAGE_DIR = os.path.join(UPLOAD_DIR, "generated-images")
+IMAGE_GENERATION_ERROR = "图片生成服务暂时异常，请稍后重试。"
+
+
+def _serialize_task(task: ImageTask) -> dict:
+    # Older rows contain raw worker exceptions. Never forward those to clients.
+    return {
+        "id": task.id,
+        "prompt": task.prompt,
+        "negative_prompt": task.negative_prompt,
+        "width": task.width,
+        "height": task.height,
+        "steps": task.steps,
+        "cfg_scale": task.cfg_scale,
+        "status": task.status,
+        "image_url": task.image_url,
+        "error_message": IMAGE_GENERATION_ERROR if task.status == "failed" else None,
+        "created_at": task.created_at.strftime("%Y-%m-%d %H:%M:%S") if task.created_at else None,
+    }
 
 
 class ImageService:
@@ -59,22 +77,7 @@ class ImageService:
         offset = (page - 1) * size
         tasks, total = await image_task_repository.list_for_user(db, user_id, offset, size)
 
-        items = [
-            {
-                "id": t.id,
-                "prompt": t.prompt,
-                "negative_prompt": t.negative_prompt,
-                "width": t.width,
-                "height": t.height,
-                "steps": t.steps,
-                "cfg_scale": t.cfg_scale,
-                "status": t.status,
-                "image_url": t.image_url,
-                "error_message": t.error_message,
-                "created_at": t.created_at.strftime("%Y-%m-%d %H:%M:%S") if t.created_at else None,
-            }
-            for t in tasks
-        ]
+        items = [_serialize_task(task) for task in tasks]
 
         return {
             "items": items,
@@ -89,27 +92,15 @@ class ImageService:
         task = await image_task_repository.get_for_user(db, task_id, user_id)
         if not task:
             raise NotFoundError(message="任务不存在")
-        return {
-            "id": task.id,
-            "prompt": task.prompt,
-            "negative_prompt": task.negative_prompt,
-            "width": task.width,
-            "height": task.height,
-            "steps": task.steps,
-            "cfg_scale": task.cfg_scale,
-            "status": task.status,
-            "image_url": task.image_url,
-            "error_message": task.error_message,
-            "created_at": task.created_at.strftime("%Y-%m-%d %H:%M:%S") if task.created_at else None,
-        }
+        return _serialize_task(task)
 
     @staticmethod
-    async def mark_task_failed(db: AsyncSession, task_id: int, user_id: int, message: str) -> None:
+    async def mark_task_failed(db: AsyncSession, task_id: int, user_id: int) -> None:
         task = await image_task_repository.get_for_user(db, task_id, user_id)
         if not task:
             raise NotFoundError(message="任务不存在")
         task.status = "failed"
-        task.error_message = message[:500]
+        task.error_message = IMAGE_GENERATION_ERROR
         await image_task_repository.save(db)
         await db.commit()
 

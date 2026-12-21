@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.infrastructure.database.session import get_db
 from app.api.client.deps import get_current_user
-from app.modules.media.service import image_service
+from app.modules.media.service import IMAGE_GENERATION_ERROR, image_service
 from app.schemas.client.image import ImageGenerate
 from app.schemas.response import ApiResponse
 from app.models.user import User
@@ -49,9 +49,8 @@ async def generate_image(
             db=db,
             task_id=result["task_id"],
             user_id=current_user.id,
-            message="后台任务提交失败，请稍后重试",
         )
-        raise APIException(code=10503, message="后台任务提交失败，请稍后重试", status_code=503) from exc
+        raise APIException(code=10503, message=IMAGE_GENERATION_ERROR, status_code=503) from exc
     return ApiResponse.success(data=result)
 
 

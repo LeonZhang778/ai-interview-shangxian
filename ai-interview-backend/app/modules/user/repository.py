@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.interview import Interview
 from app.models.resume import Resume
-from app.models.token import Token
 from app.models.user import User
 
 
@@ -55,25 +54,23 @@ class UserRepository:
             "completed_interview_count": int(completed_count or 0),
         }
 
-    async def count_inactive_guests(self, db: AsyncSession, cutoff: datetime) -> int:
-        count = await db.scalar(
-            select(func.count()).select_from(User).where(
-                User.is_guest.is_(True), User.last_active_at < cutoff
-            )
+    async def lock_inactive_guests(
+        self, db: AsyncSession, cutoff: datetime, limit: int
+    ) -> list[tuple[int, str | None]]:
+        rows = await db.execute(
+            select(User.id, User.avatar)
+            .where(User.is_guest.is_(True), User.last_active_at < cutoff)
+            .order_by(User.id)
+            .limit(limit)
+            .with_for_update()
         )
-        return int(count or 0)
+        return [(user_id, avatar) for user_id, avatar in rows]
 
-    async def list_inactive_guest_ids(self, db: AsyncSession, cutoff: datetime) -> list[int]:
-        result = await db.scalars(
-            select(User.id).where(User.is_guest.is_(True), User.last_active_at < cutoff)
+    async def delete_guest_users(self, db: AsyncSession, user_ids: list[int]) -> int:
+        deleted = await db.scalars(
+            delete(User).where(User.is_guest.is_(True), User.id.in_(user_ids)).returning(User.id)
         )
-        return list(result.all())
-
-    async def delete_guest_users(self, db: AsyncSession, user_ids: list[int]) -> None:
-        if not user_ids:
-            return
-        await db.execute(delete(Token).where(Token.user_id.in_(user_ids)))
-        await db.execute(delete(User).where(User.id.in_(user_ids)))
+        return len(deleted.all())
 
 
 user_repository = UserRepository()

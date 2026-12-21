@@ -103,8 +103,8 @@
               </div>
               <div class="task-info">
                 <p class="task-prompt" :title="task.prompt">{{ task.prompt }}</p>
-                <p v-if="task.status === 'failed' && task.error_message" class="task-error" :title="task.error_message">
-                  {{ task.error_message }}
+                <p v-if="task.status === 'failed'" class="task-error">
+                  {{ imageGenerationError }}
                 </p>
                 <div class="task-meta">
                   <span class="task-time">{{ formatTime(task.created_at) }}</span>
@@ -146,6 +146,7 @@ import EmptyIllustration from '../components/EmptyIllustration.vue'
 import { getSiteInfo } from '../api/config'
 import BaseIcon from '../components/BaseIcon.vue'
 
+const imageGenerationError = '图片生成服务暂时异常，请稍后重试。'
 const form = reactive({
   prompt: '',
   negative_prompt: '',
@@ -203,14 +204,13 @@ async function handleGenerate() {
     await loadTasks()
     startPolling()
   } catch (e) {
-    console.error('提交生成任务失败', e)
-    const msg = e.response?.data?.message || e.message || '未知错误'
-    // 后台已关闭生图时，直接展示开关提示，不额外加前缀
-    if (msg.includes('生图功能已关闭')) {
+    if (e.code === 10501) {
       imageEnabled.value = false
-      alert(msg)
+      alert('该生图功能已关闭请稍后再试~')
+    } else if (e.code === 42901) {
+      alert('请求过于频繁，请稍后再试')
     } else {
-      alert('提交失败：' + msg)
+      alert(imageGenerationError)
     }
   } finally {
     generating.value = false
