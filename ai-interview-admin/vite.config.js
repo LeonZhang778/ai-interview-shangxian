@@ -21,6 +21,16 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/admin/',
     plugins: [vue(), pdfResources],
+    build: {
+      rollupOptions: {
+        output: {
+          // Production Nginx serves .mjs as binary. Keep the worker module intact but use JS MIME.
+          assetFileNames: ({ names }) => names?.includes('pdf.worker.min.mjs')
+            ? 'assets/[name]-[hash].js'
+            : 'assets/[name]-[hash].[ext]'
+        }
+      }
+    },
     server: {
       port: 3001,
       proxy: {

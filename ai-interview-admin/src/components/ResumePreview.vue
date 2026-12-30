@@ -77,6 +77,7 @@ const scale = ref(1)
 let controller, pdf, task, observer
 let wordPages = []
 const damaged = '文件可能已损坏或格式不正确，请下载原件检查。'
+const pdfUnavailable = 'PDF 预览加载失败，请刷新页面重试或下载原件查看。'
 
 function dismiss() {
   if (expanded.value) expanded.value = false
@@ -124,11 +125,11 @@ async function renderPdf(blob, signal) {
   eventBus.on('pagechanging', e => { page.value = e.pageNumber }, { signal })
   eventBus.on('scalechanging', e => { scale.value = e.scale }, { signal })
   eventBus.on('pagerendered', e => {
-    if (e.error) error.value = damaged
+    if (e.error) error.value = pdfUnavailable
     else ready.value = true
   }, { signal })
   pdf.setDocument(document)
-  pdf.pagesPromise.catch(() => { if (!signal.aborted) error.value = damaged })
+  pdf.pagesPromise.catch(() => { if (!signal.aborted) error.value = pdfUnavailable })
 }
 
 async function renderWord(blob, signal) {
@@ -198,6 +199,7 @@ async function load() {
   } catch (err) {
     if (signal.aborted) return
     if (err.name === 'PasswordException') error.value = 'PDF 已加密，请下载原件后输入密码查看。'
+    else if (kind.value === 'pdf' && err.name !== 'InvalidPDFException') error.value = pdfUnavailable
     else if (downloadUrl.value) error.value = damaged
     else if (/network error|timeout/i.test(err.message)) error.value = '读取原件失败，请检查网络后重试。'
     else error.value = err.message || '读取原件失败，请检查网络后重试。'
